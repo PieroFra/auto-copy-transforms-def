@@ -92,3 +92,9 @@ runner_out.txt
 # il repository pubblico non li deve portare con se')
 /docs/images/
 /docs/media/
+
+# Standardizzazione ACTD: artefatti runtime dei gate (locali)
+tools/gate.lock
+tools/metrics.jsonl
+tools/verdict.txt
+tools/scripts/__pycache__/
