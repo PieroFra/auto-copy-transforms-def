@@ -123,28 +123,8 @@ class ACTD_PT_main(Panel):
         col.operator("actd.remove_generated", icon='TRASH')
         row = col.row(align=True)
         row.operator("actd.clean_registry", icon='BRUSH_DATA')
-
-        # ---------------- Bake per esportazione (v1.5.0) ----------------
-        # I constraint Copy Transforms non si esportano in glTF/FBX: il bake
-        # trasforma in keyframe i soli constraint generati (registro).
-        box = layout.box()
-        box.label(text="Bake per esportazione", icon='RENDER_ANIMATION')
-        bake = box.column(align=True)
-        bake.prop(settings, "bake_only_selected")
-        bake.prop(settings, "bake_after")
-        bake.prop(settings, "bake_use_custom_range")
-        if settings.bake_use_custom_range:
-            rng = bake.row(align=True)
-            rng.prop(settings, "bake_frame_start")
-            rng.prop(settings, "bake_frame_end")
-        bake.operator("actd.bake_generated", icon='KEYFRAME')
-        if settings.maintenance_report:
-            lines = _ui_report_lines(
-                _translate_report_text(settings.maintenance_report)
-            ) or [" "]
-            bake.label(text=lines[0], icon='TEXT')
-            for line in lines[1:]:
-                bake.label(text=line)
+        # Il bake per l'export vive nel sotto-pannello "Bake ed esportazione":
+        # qui restano solo i pulitori dei constraint gia' creati.
 
         # ---------------- Informazioni / README ----------------
         row = layout.row()
@@ -371,8 +351,57 @@ class ACTD_PT_maintenance(Panel):
         row.operator(
             "actd.export_json", text="Esporta JSON", icon='EXPORT'
         )
+        # Ripristino dai backup JSON di Sostituisci/bake: controparte
+        # inversa della rimozione protetta della 1.4.0.
+        row = box.row(align=True)
+        row.operator("actd.restore_backup", text="Ripristina da backup",
+                     icon='RECOVER_LAST')
 
         # Solo il report di manutenzione: l'anteprima ha il suo pannello.
+        if settings.maintenance_report:
+            box = layout.box()
+            box.label(text="Report:", icon='TEXT')
+            _draw_report_text(box, settings.maintenance_report)
+
+
+class ACTD_PT_bake(Panel):
+    """Sotto-pannello bake per esportazione: constraint generati -> keyframe."""
+
+    bl_label = "Bake ed esportazione"
+    bl_idname = "ACTD_PT_bake"
+    bl_parent_id = "ACTD_PT_main"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "Auto Copy Transforms"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    @classmethod
+    def poll(cls, context):
+        return _poll_armature(context)
+
+    def draw(self, context):
+        layout = self.layout
+        settings = _settings(context)
+
+        # I constraint Copy Transforms non si esportano in glTF/FBX: il bake
+        # trasforma in keyframe i soli constraint generati (registro).
+        box = layout.box()
+        box.label(text="Bake per esportazione", icon='RENDER_ANIMATION')
+        bake = box.column(align=True)
+        bake.prop(settings, "bake_only_selected")
+        bake.prop(settings, "bake_after")
+        bake.prop(settings, "bake_use_custom_range")
+        if settings.bake_use_custom_range:
+            rng = bake.row(align=True)
+            rng.prop(settings, "bake_frame_start")
+            rng.prop(settings, "bake_frame_end")
+        bake.operator("actd.bake_generated", icon='KEYFRAME')
+
+        # Un click per tutta la scena: bake + mute di tutti i generati.
+        box = layout.box()
+        box.label(text="Preparazione rapida", icon='EXPORT')
+        box.operator("actd.export_prep", icon='CHECKMARK')
+
         if settings.maintenance_report:
             box = layout.box()
             box.label(text="Report:", icon='TEXT')

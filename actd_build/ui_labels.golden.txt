@@ -6,6 +6,7 @@ Armatura sorgente
 Armatura sorgente
 AUTO COPY TRANSFORMS DEF
 Avvio rapido
+Bake per esportazione
 Bone collections non disponibili
 Collection destinazione
 Collection destinazione
@@ -19,12 +20,15 @@ Copy Rotation è il caso tipico DEF → MCH
 Dest
 Destinazione (Owner)
 Diagnostica non aggiornata
+Dopo il bake
 Esistenti
 Esporta CSV
 Esporta JSON
 Evita duplicati
 Filtra per bone collection
 Filtro bone collection
+Frame fine
+Frame inizio
 Il mix cambia il risultato: verifica in viewport
 Impara da constraint
 Indovina prefissi
@@ -41,17 +45,21 @@ Nome constraint
 Opzioni constraint
 Pattern di mappatura
 Posizione
+Preparazione rapida
 Preset
 Preset destinazione:
 Pulisci registro
+Range frame personalizzato
 README
 Report:
 Rimuovi shear
 'Rimuovi shear' non esiste per questo tipo
+Ripristina da backup
 Risolvi ambiguità
 Schema
 Se esiste già
 Solo ossa deform
+Solo ossa selezionate
 Sorgente (Target)
 Src
 Stessa armatura (default)

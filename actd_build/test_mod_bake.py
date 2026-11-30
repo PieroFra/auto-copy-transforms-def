@@ -187,8 +187,8 @@ try:
     reset_scene()
     bpy.context.scene.frame_start = 1
     bpy.context.scene.frame_end = 10
-    src = make_armature("Src", [("DEF-arm.L", (0, 0, 0), (1, 0, 0), None)])
-    dst = make_armature("Dst", [("MCH-arm.L", (0, 0, 0), (1, 0, 0), None)])
+    src = make_armature("Src", [("DEF-arm.L", (0,0,0), (1,0,0), None)])
+    dst = make_armature("Dst", [("MCH-arm.L", (0,0,0), (1,0,0), None)])
     anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
     base_settings(src)
     activate(dst, pose=True)
@@ -223,8 +223,8 @@ except Exception:
 print("\n[2] Bake REMOVE: constraint rimossi con backup JSON", flush=True)
 try:
     reset_scene()
-    src = make_armature("Src", [("DEF-arm.L", (0, 0, 0), (1, 0, 0), None)])
-    dst = make_armature("Dst", [("MCH-arm.L", (0, 0, 0), (1, 0, 0), None)])
+    src = make_armature("Src", [("DEF-arm.L", (0,0,0), (1,0,0), None)])
+    dst = make_armature("Dst", [("MCH-arm.L", (0,0,0), (1,0,0), None)])
     anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
     base_settings(src)
     activate(dst, pose=True)
@@ -273,8 +273,8 @@ except Exception:
 print("\n[3] Bake KEEP: constraint lasciati attivi", flush=True)
 try:
     reset_scene()
-    src = make_armature("Src", [("DEF-arm.L", (0, 0, 0), (1, 0, 0), None)])
-    dst = make_armature("Dst", [("MCH-arm.L", (0, 0, 0), (1, 0, 0), None)])
+    src = make_armature("Src", [("DEF-arm.L", (0,0,0), (1,0,0), None)])
+    dst = make_armature("Dst", [("MCH-arm.L", (0,0,0), (1,0,0), None)])
     anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
     base_settings(src)
     activate(dst, pose=True)
@@ -296,14 +296,8 @@ except Exception:
 print("\n[4] Solo ossa selezionate", flush=True)
 try:
     reset_scene()
-    src = make_armature("Src", [
-        ("DEF-arm.L", (0, 0, 0), (1, 0, 0), None),
-        ("DEF-leg.L", (0, 0, 0), (0, 1, 0), None),
-    ])
-    dst = make_armature("Dst", [
-        ("MCH-arm.L", (0, 0, 0), (1, 0, 0), None),
-        ("MCH-leg.L", (0, 0, 0), (0, 1, 0), None),
-    ])
+    src = make_armature("Src", [("DEF-arm.L", (0,0,0), (1,0,0), None), ("DEF-leg.L", (0,0,0), (0,1,0), None)])
+    dst = make_armature("Dst", [("MCH-arm.L", (0,0,0), (1,0,0), None), ("MCH-leg.L", (0,0,0), (0,1,0), None)])
     anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
     anima_sorgente(src, "DEF-leg.L", [1, 5, 10])
     base_settings(src)
@@ -334,8 +328,8 @@ except Exception:
 print("\n[5] Range frame personalizzato", flush=True)
 try:
     reset_scene()
-    src = make_armature("Src", [("DEF-arm.L", (0, 0, 0), (1, 0, 0), None)])
-    dst = make_armature("Dst", [("MCH-arm.L", (0, 0, 0), (1, 0, 0), None)])
+    src = make_armature("Src", [("DEF-arm.L", (0,0,0), (1,0,0), None)])
+    dst = make_armature("Dst", [("MCH-arm.L", (0,0,0), (1,0,0), None)])
     anima_sorgente(src, "DEF-arm.L", [1, 4, 7, 10])
     base_settings(src)
     activate(dst, pose=True)
@@ -357,7 +351,7 @@ except Exception:
 print("\n[6] Registro vuoto: nessun bake, CANCELLED", flush=True)
 try:
     reset_scene()
-    dst = make_armature("Dst", [("MCH-arm.L", (0, 0, 0), (1, 0, 0), None)])
+    dst = make_armature("Dst", [("MCH-arm.L", (0,0,0), (1,0,0), None)])
     base_settings(None)
     activate(dst, pose=True)
     res = bpy.ops.actd.bake_generated()
@@ -373,14 +367,8 @@ except Exception:
 print("\n[7] Catena padre-figlio: conversione basis del figlio", flush=True)
 try:
     reset_scene()
-    src = make_armature("Src", [
-        ("DEF-spine", (0, 0, 0), (0, 0, 1), None),
-        ("DEF-arm.L", (0, 0, 1), (1, 0, 1), "DEF-spine"),
-    ])
-    dst = make_armature("Dst", [
-        ("MCH-spine", (0, 0, 0), (0, 0, 1), None),
-        ("MCH-arm.L", (0, 0, 1), (1, 0, 1), "MCH-spine"),
-    ])
+    src = make_armature("Src", [("DEF-spine", (0, 0, 0), (0, 0, 1), None), ("DEF-arm.L", (0, 0, 1), (1, 0, 1), "DEF-spine")])
+    dst = make_armature("Dst", [("MCH-spine", (0, 0, 0), (0, 0, 1), None), ("MCH-arm.L", (0, 0, 1), (1, 0, 1), "MCH-spine")])
     anima_sorgente(src, "DEF-spine", [1, 5, 10])
     anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
     base_settings(src)
@@ -424,8 +412,8 @@ print("\n[9] Regression H3: rotation mode AXIS_ANGLE sulla destinazione", flush=
 # la negazione la posa dopo bake+mute diverge (delta ~0.7, caccia bug H3).
 try:
     reset_scene()
-    src = make_armature("Src", [("DEF-arm.L", (0, 0, 0), (1, 0, 0), None)])
-    dst = make_armature("Dst", [("MCH-arm.L", (0, 0, 0), (1, 0, 0), None)])
+    src = make_armature("Src", [("DEF-arm.L", (0,0,0), (1,0,0), None)])
+    dst = make_armature("Dst", [("MCH-arm.L", (0,0,0), (1,0,0), None)])
     anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
     base_settings(src)
     activate(dst, pose=True)
@@ -442,6 +430,92 @@ except Exception:
     import traceback
     traceback.print_exc()
     FAIL.append("[9] eccezione")
+
+# ---------------------------------------------------------------------------
+print("\n[10] Export prep: bake+mute su TUTTE le armature con registro", flush=True)
+try:
+    reset_scene()
+    bpy.context.scene.frame_start = 1
+    bpy.context.scene.frame_end = 10
+    src = make_armature("Src", [("DEF-arm.L", (0,0,0), (1,0,0), None), ("DEF-leg.L", (0,0,0), (0,1,0), None)])
+    dst1 = make_armature("Dst1", [("MCH-arm.L", (0,0,0), (1,0,0), None)])
+    dst2 = make_armature("Dst2", [("MCH-leg.L", (0,0,0), (0,1,0), None)])
+    anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
+    anima_sorgente(src, "DEF-leg.L", [1, 5, 10])
+    base_settings(src)
+    activate(dst1, pose=True)
+    apply()
+    activate(dst2, pose=True)
+    apply()
+    # riferimento visuale pre-prep
+    ref1 = reference(dst1, ["MCH-arm.L"], [1, 5, 10])
+    ref2 = reference(dst2, ["MCH-leg.L"], [1, 5, 10])
+    activate(dst1, pose=True)
+    res = bpy.ops.actd.export_prep()
+    check("export_prep FINISHED", res == {'FINISHED'}, res)
+    check("export_prep: dst1 baked",
+          ha_fcurve(dst1, "MCH-arm.L", "rotation_quaternion"))
+    check("export_prep: dst2 baked (anche se non attiva)",
+          ha_fcurve(dst2, "MCH-leg.L", "rotation_quaternion"))
+    check("export_prep: entrambi i generati mutati",
+          dst1.pose.bones["MCH-arm.L"].constraints[0].mute
+          and dst2.pose.bones["MCH-leg.L"].constraints[0].mute)
+    d1 = max(delta_mat(matrice_eval(dst1, "MCH-arm.L", f), ref1[("MCH-arm.L", f)])
+             for f in (1, 5, 10))
+    d2 = max(delta_mat(matrice_eval(dst2, "MCH-leg.L", f), ref2[("MCH-leg.L", f)])
+             for f in (1, 5, 10))
+    check("export_prep: pose visuali invariate (delta<1e-4)",
+          d1 < 1e-4 and d2 < 1e-4, (d1, d2))
+    rep = bpy.context.scene.actd_settings.maintenance_report
+    check("export_prep: report con conteggio armature",
+          "2 armature" in rep, rep)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("[10] eccezione")
+
+# ---------------------------------------------------------------------------
+print("\n[11] Export prep: avvisa dei constraint di copia manuali attivi", flush=True)
+try:
+    reset_scene()
+    bpy.context.scene.frame_start = 1
+    bpy.context.scene.frame_end = 10
+    src = make_armature("Src", [("DEF-arm.L", (0,0,0), (1,0,0), None)])
+    dst = make_armature("Dst", [("MCH-arm.L", (0,0,0), (1,0,0), None)])
+    anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
+    base_settings(src)
+    activate(dst, pose=True)
+    apply()
+    # constraint di copia MANUALE (non entra nel registro)
+    con_m = dst.pose.bones["MCH-arm.L"].constraints.new('COPY_LOCATION')
+    con_m.name = "MANUALE_LOC"
+    con_m.target = src
+    con_m.subtarget = "DEF-arm.L"
+    res = bpy.ops.actd.export_prep()
+    check("export_prep con manuale FINISHED", res == {'FINISHED'}, res)
+    check("manuale non mutato", not con_m.mute)
+    check("manuale NON baked nel registro ma'avviso nel report'",
+          "manuali" in bpy.context.scene.actd_settings.maintenance_report
+          or "manuali attivi" in bpy.context.scene.actd_settings.maintenance_report,
+          bpy.context.scene.actd_settings.maintenance_report)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("[11] eccezione")
+
+# ---------------------------------------------------------------------------
+print("\n[12] Export prep su scena senza registro: CANCELLED", flush=True)
+try:
+    reset_scene()
+    dst = make_armature("Dst", [("MCH-arm.L", (0,0,0), (1,0,0), None)])
+    base_settings(None)
+    activate(dst, pose=True)
+    res = bpy.ops.actd.export_prep()
+    check("export_prep senza registro CANCELLED", res == {'CANCELLED'}, res)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("[12] eccezione")
 
 # ---------------------------------------------------------------------------
 print("\n===== RIEPILOGO TEST MODULO BAKE =====", flush=True)

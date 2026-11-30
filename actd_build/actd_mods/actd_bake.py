@@ -181,6 +181,62 @@ def _bake_backup_rows(arm_obj, pose_bones):
     return rows
 
 
+def _bake_esegui(context, arm_obj, pose_bones, frame_start, frame_end, dopo):
+    """Core del bake condiviso da bake_generated ed export_prep.
+
+    Fasi: raccolta matrici valutate -> scrittura keyframe basis -> azione
+    post (KEEP / MUTE / REMOVE con backup). Ritorna un report dict:
+    ``{ossa, keyframe, mutati, rimossi, backup, errore}`` (``errore`` non
+    None solo se il backup della REMOVE non e' scrivibile).
+    """
+    frame_orig = context.scene.frame_current
+    per_frame = _bake_collect_matrices(
+        context, arm_obj, pose_bones, frame_start, frame_end
+    )
+    inserted = _bake_write_keys(
+        context, arm_obj, pose_bones, per_frame, frame_start, frame_end
+    )
+
+    rimossi = 0
+    mutati = 0
+    backup_path = None
+    errore = None
+    if dopo == 'MUTE':
+        for pose_bone in pose_bones:
+            for con in _find_all_generated(arm_obj, pose_bone):
+                con.mute = True
+                mutati += 1
+    elif dopo == 'REMOVE':
+        # Stessa protezione del REPLACE: niente rimozione senza backup
+        # scritto. Se il backup fallisce i constraint restano al loro
+        # posto (i keyframe scritti sono comunque validi).
+        try:
+            backup_path = _write_replace_backup(
+                arm_obj, _bake_backup_rows(arm_obj, pose_bones)
+            )
+        except OSError:
+            errore = (
+                "Backup non scritto: constraint non rimossi "
+                "(keyframe comunque creati)."
+            )
+        else:
+            for pose_bone in pose_bones:
+                for con in _find_all_generated(arm_obj, pose_bone):
+                    _forget_generated(arm_obj, pose_bone, con.name)
+                    pose_bone.constraints.remove(con)
+                    rimossi += 1
+
+    context.scene.frame_set(frame_orig)
+    return {
+        "ossa": len(pose_bones),
+        "keyframe": inserted,
+        "mutati": mutati,
+        "rimossi": rimossi,
+        "backup": backup_path,
+        "errore": errore,
+    }
+
+
 class ACTD_OT_bake_generated(Operator):
     """Bake dei constraint generati: keyframe visivi pronti per l'export."""
 
@@ -218,57 +274,122 @@ class ACTD_OT_bake_generated(Operator):
             self.report({'ERROR'}, _translate_report_text(msg))
             return {'CANCELLED'}
 
-        frame_orig = context.scene.frame_current
-        per_frame = _bake_collect_matrices(
-            context, arm_obj, pose_bones, frame_start, frame_end
+        esito = _bake_esegui(
+            context, arm_obj, pose_bones, frame_start, frame_end,
+            settings.bake_after,
         )
-        inserted = _bake_write_keys(
-            context, arm_obj, pose_bones, per_frame, frame_start, frame_end
-        )
+
+        if esito["errore"] is not None:
+            msg = esito["errore"]
+            _set_maintenance_report(settings, msg)
+            self.report({'ERROR'}, _translate_report_text(msg))
+            return {'FINISHED'}
 
         dopo = settings.bake_after
-        rimossi = 0
-        mutati = 0
-        if dopo == 'MUTE':
-            for pose_bone in pose_bones:
-                for con in _find_all_generated(arm_obj, pose_bone):
-                    con.mute = True
-                    mutati += 1
-        elif dopo == 'REMOVE':
-            # Stessa protezione del REPLACE: niente rimozione senza backup
-            # scritto. Se il backup fallisce i constraint restano al loro
-            # posto (i keyframe scritti sono comunque validi).
-            try:
-                backup_path = _write_replace_backup(
-                    arm_obj, _bake_backup_rows(arm_obj, pose_bones)
-                )
-            except OSError:
-                msg = (
-                    "Backup non scritto: constraint non rimossi "
-                    "(keyframe comunque creati)."
-                )
-                _set_maintenance_report(settings, msg)
-                self.report({'ERROR'}, _translate_report_text(msg))
-                context.scene.frame_set(frame_orig)
-                return {'FINISHED'}
-            for pose_bone in pose_bones:
-                for con in _find_all_generated(arm_obj, pose_bone):
-                    _forget_generated(arm_obj, pose_bone, con.name)
-                    pose_bone.constraints.remove(con)
-                    rimossi += 1
-
-        context.scene.frame_set(frame_orig)
-
         esiti = {
             'KEEP': "constraint lasciati attivi",
-            'MUTE': f"constraint mutati: {mutati}",
-            'REMOVE': f"constraint rimossi: {rimossi}",
+            'MUTE': "constraint mutati: %d" % esito["mutati"],
+            'REMOVE': "constraint rimossi: %d" % esito["rimossi"],
         }
         msg = (
-            f"Bake completato: {len(pose_bones)} ossa, {inserted} keyframe, "
-            f"frame {frame_start}-{frame_end}; {esiti[dopo]}"
-            + (f"; backup: {os.path.basename(backup_path)}" if dopo == 'REMOVE' else "")
+            "Bake completato: %d ossa, %d keyframe, frame %d-%d; %s%s" % (
+                esito["ossa"], esito["keyframe"], frame_start, frame_end,
+                esiti[dopo],
+                ("; backup: %s" % os.path.basename(esito["backup"]))
+                if dopo == 'REMOVE' else "",
+            )
         )
+        _set_maintenance_report(settings, msg)
+        self.report({'INFO'}, _translate_report_text(msg))
+        return {'FINISHED'}
+
+
+class ACTD_OT_export_prep(Operator):
+    """Prepara l'intera scena all'export: bake e muta i generati, un click."""
+
+    bl_idname = "actd.export_prep"
+    bl_label = "Prepara all'export"
+    bl_description = (
+        "Bake di tutti i constraint generati in ogni armatura della scena "
+        "sull'range frame di scena, poi li muta tutti: il rig resta "
+        "identico ma i keyframe reggono la posa per glTF/FBX. Avvisa dei "
+        "constraint di copia manuali ancora attivi, che il bake non tocca"
+    )
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        # Basta un'armatura in Pose Mode attiva: il bake agisce su tutte
+        # le armature della scena con voci di registro.
+        return _poll_armature(context)
+
+    def execute(self, context):
+        settings = _settings(context)
+        scene = context.scene
+        frame_start = int(scene.frame_start)
+        frame_end = int(scene.frame_end)
+
+        bracciate = []
+        totale_ossa = 0
+        totale_key = 0
+        totale_mutati = 0
+        errori_backup = 0
+        for arm in bpy.data.objects:
+            if getattr(arm, "type", None) != 'ARMATURE':
+                continue
+            pose_bones = _bake_target_bones(arm, False)
+            if not pose_bones:
+                continue
+            esito = _bake_esegui(
+                context, arm, pose_bones, frame_start, frame_end, 'MUTE'
+            )
+            totale_ossa += esito["ossa"]
+            totale_key += esito["keyframe"]
+            totale_mutati += esito["mutati"]
+            if esito["errore"] is not None:
+                errori_backup += 1
+            bracciate.append(arm.name)
+
+        if not bracciate:
+            msg = "Nessun constraint generato in scena: niente da preparare."
+            _set_maintenance_report(settings, msg)
+            self.report({'WARNING'}, _translate_report_text(msg))
+            return {'CANCELLED'}
+
+        # Avviso sui constraint di copia MANUALI ancora attivi: il bake non
+        # li tocca e l'export glTF/FBX non li valuta.
+        manuali = []
+        for arm_name in bracciate:
+            arm = bpy.data.objects.get(arm_name)
+            for pose_bone in arm.pose.bones:
+                for con in pose_bone.constraints:
+                    if con.type in ('COPY_TRANSFORMS', 'COPY_LOCATION',
+                                    'COPY_ROTATION', 'COPY_SCALE'):
+                        if (not _is_generated(arm, pose_bone, con)
+                                and not con.mute):
+                            manuali.append(
+                                "%s: %s su %s" % (
+                                    arm_name, con.type, pose_bone.name
+                                )
+                            )
+
+        righe = [
+            "Preparazione all'export completata: %d armature, %d ossa, "
+            "%d keyframe, frame %d-%d; constraint generati mutati: %d." % (
+                len(bracciate), totale_ossa, totale_key, frame_start,
+                frame_end, totale_mutati,
+            )
+        ]
+        if errori_backup:
+            righe.append("Avvisi (%d): %d armature senza backup"
+                         % (errori_backup, errori_backup))
+        if manuali:
+            righe.append(
+                "Constraint manuali attivi che non si esporteranno (%d): %s"
+                % (len(manuali), ", ".join(manuali[:6])
+                   + (" e altri" if len(manuali) > 6 else ""))
+            )
+        msg = "\n".join(righe)
         _set_maintenance_report(settings, msg)
         self.report({'INFO'}, _translate_report_text(msg))
         return {'FINISHED'}

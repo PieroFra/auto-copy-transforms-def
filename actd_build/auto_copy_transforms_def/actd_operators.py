@@ -1077,6 +1077,142 @@ class ACTD_OT_mute_all(Operator):
         return {'FINISHED'}
 
 
+# Tipi di constraint che il ripristino puo' ricreare (i tipi di copia
+# gestiti dall'addon: gli altri tipi nel backup vengono saltati).
+_RESTORE_TYPES = frozenset((
+    'COPY_TRANSFORMS', 'COPY_ROTATION', 'COPY_LOCATION', 'COPY_SCALE',
+))
+
+
+class ACTD_OT_restore_backup(Operator):
+    """Ricrea i constraint rimossi da un file di backup JSON dell'addon."""
+
+    bl_idname = "actd.restore_backup"
+    bl_label = "Ripristina da backup"
+    bl_description = (
+        "Ricrea i constraint registrati in un backup "
+        "actd_replace_backup_*.json (modalita' Sostituisci e bake con "
+        "rimozione) e li rimette nel registro dei generati"
+    )
+    bl_options = {'REGISTER', 'UNDO'}
+
+    filepath: StringProperty(
+        name="File di backup",
+        description="File actd_replace_backup_*.json da ripristinare",
+        subtype='FILE_PATH',
+    )
+    # Filtro del file browser: solo i backup scritti dall'addon.
+    filter_glob: StringProperty(
+        default="actd_replace_backup_*.json",
+        options={'HIDDEN'},
+    )
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        settings = _settings(context)
+        if not self.filepath:
+            msg = "Nessun file di backup selezionato."
+            _set_maintenance_report(settings, msg)
+            self.report({'WARNING'}, _translate_report_text(msg))
+            return {'CANCELLED'}
+
+        # Lettura e validazione minima dello schema (stesso formato
+        # dell'export JSON: {"versione": ..., "righe": [...]}).
+        try:
+            with open(self.filepath, "r", encoding="utf-8") as handle:
+                payload = json.load(handle)
+        except (OSError, ValueError) as errore:
+            msg = "Backup non leggibile: %s" % errore
+            _set_maintenance_report(settings, msg)
+            self.report({'ERROR'}, _translate_report_text(msg))
+            return {'CANCELLED'}
+
+        rows = payload.get("righe") if isinstance(payload, dict) else payload
+        if not isinstance(rows, list):
+            msg = "Schema del backup non riconosciuto: manca l'elenco righe."
+            _set_maintenance_report(settings, msg)
+            self.report({'ERROR'}, _translate_report_text(msg))
+            return {'CANCELLED'}
+
+        ripristinati = 0
+        gia_presenti = 0
+        saltati = 0
+        for row in rows:
+            if not isinstance(row, dict):
+                saltati += 1
+                continue
+            arm = bpy.data.objects.get(row.get("armatura", ""))
+            pose_bone = (
+                arm.pose.bones.get(row.get("osso", ""))
+                if arm is not None and getattr(arm, "type", None) == 'ARMATURE'
+                else None
+            )
+            con_type = row.get("tipo", "")
+            if pose_bone is None or con_type not in _RESTORE_TYPES:
+                saltati += 1
+                continue
+            con_name = row.get("constraint", "")
+            if con_name and con_name in {
+                c.name for c in pose_bone.constraints
+            }:
+                # Il constraint esiste gia' (restore doppio o rimosso e
+                # ricreato a mano): non si duplica nulla.
+                gia_presenti += 1
+                continue
+            try:
+                con = pose_bone.constraints.new(con_type)
+            except TypeError:
+                saltati += 1
+                continue
+            if con_name:
+                con.name = con_name
+            target = bpy.data.objects.get(row.get("target_object", ""))
+            if target is not None:
+                con.target = target
+            subtarget = row.get("sorgente", "")
+            if subtarget:
+                try:
+                    con.subtarget = subtarget
+                except (TypeError, RuntimeError):
+                    pass
+            try:
+                con.influence = float(row.get("influenza", 1.0) or 1.0)
+            except (TypeError, ValueError):
+                pass
+            spazi = str(row.get("spazi", "")).split("/")
+            if len(spazi) == 2:
+                try:
+                    con.target_space = spazi[0]
+                except (TypeError, ValueError):
+                    pass
+                try:
+                    con.owner_space = spazi[1]
+                except (TypeError, ValueError):
+                    pass
+            mix = row.get("mix_mode", "")
+            if mix:
+                try:
+                    con.mix_mode = mix
+                except (AttributeError, TypeError, ValueError):
+                    pass
+            con.mute = row.get("stato") == "muto"
+            _mark_generated(arm, pose_bone, con, target, subtarget)
+            ripristinati += 1
+
+        msg = (
+            "Ripristino completato: %d constraint ricreati; %d gia' presenti; "
+            "%d saltati (armatura/osso/tipo non validi)." % (
+                ripristinati, gia_presenti, saltati,
+            )
+        )
+        _set_maintenance_report(settings, msg)
+        self.report({'INFO'}, _translate_report_text(msg))
+        return {'FINISHED'}
+
+
 class ACTD_OT_export_csv(Operator):
     """Esporta il registro dei constraint generati in CSV."""
 

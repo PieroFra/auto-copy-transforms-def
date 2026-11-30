@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Repository:** <https://github.com/PieroFra/auto-copy-transforms-def>
 - **License:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html)
 
-## [Unreleased]
+## [1.5.0] - 2026-11-30
 
 ### Added
 
@@ -26,6 +26,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first (same schema as the JSON export); if the backup cannot be written,
   the constraints are left in place (keyframes are still created).
 
+- **Export prep**: one-click `actd.export_prep` bakes and mutes every
+  generated constraint in every armature of the scene over the scene frame
+  range, and reports the manual copy constraints that are still active — the
+  ones glTF/FBX will not evaluate.
+- **Restore from backup**: `actd.restore_backup` recreates the constraints
+  recorded in an `actd_replace_backup_*.json` file (Replace mode and bake
+  with removal) with the same name, type, target/subtarget, influence, spaces
+  and mute state, and puts them back in the generated registry. Rows with an
+  invalid armature/bone/type are skipped and counted; duplicate restores never
+  duplicate constraints.
+- UI: the bake tools live in the new "Bake ed esportazione" sub-panel, with
+  the report shown right there; Restore sits in the Maintenance panel.
+
 ### Fixed
 
 - **AXIS_ANGLE bake**: with the destination bone in Axis Angle rotation mode,
@@ -37,11 +50,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Tests
 
-- New suite `test_mod_bake.py` (37 checks): keyframes on the right bones and
+- New suite `test_mod_bake.py` (47 checks): keyframes on the right bones and
   channels, visual equivalence after mute and after remove, backup JSON
   schema, KEEP/MUTE/REMOVE behaviors, selected-bones-only filter, custom
   frame range, empty registry, parent-child chain basis conversion, AXIS_ANGLE
-  rotation mode, bake re-run. Full regression now 736 checks over 15 suites.
+  rotation mode, bake re-run, export prep on every armature, manual-constraint
+  warning, empty scene. New suite `test_mod_restore.py` (24 checks): full
+  REMOVE -> restore cycle, duplicate restore, invalid files, invalid rows,
+  muted state, spaces/influence round-trip. Full regression now 770 checks
+  over 16 suites.
 
 ## [1.4.0] - 2026-11-30
 

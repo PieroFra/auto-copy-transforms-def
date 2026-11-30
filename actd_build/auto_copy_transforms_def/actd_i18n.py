@@ -68,6 +68,25 @@ _REPORT_PATTERNS = (
         r"frame (\d+)-(\d+); constraint rimossi: (\d+); backup: (.+)$"),
      r"Bake completed: \1 bones, \2 keyframes, frame \3-\4; "
      r"constraints removed: \5; backup: \6"),
+    # Righe del report della preparazione all'export e del ripristino.
+    (re.compile(
+        r"^Preparazione all'export completata: (\d+) armature, (\d+) ossa, "
+        r"(\d+) keyframe, frame (\d+)-(\d+); constraint generati mutati: "
+        r"(\d+)\.$"),
+     r"Export prep completed: \1 armatures, \2 bones, \3 keyframes, "
+     r"frame \4-\5; generated constraints muted: \6."),
+    (re.compile(
+        r"^Constraint manuali attivi che non si esporteranno \((\d+)\): (.+)$"
+        r"( e altri)?$"),
+     r"Active manual constraints that will not export (\1): \2\3"),
+    (re.compile(r"^Backup non leggibile: (.+)$"),
+     r"Backup not readable: \1"),
+    (re.compile(
+        r"^Ripristino completato: (\d+) constraint ricreati; "
+        r"(\d+) gia' presenti; (\d+) saltati "
+        r"\(armatura\/osso\/tipo non validi\).$"),
+     r"Restore completed: \1 constraints recreated; \2 already present; "
+     r"\3 skipped (invalid armature/bone/type)."),
     (re.compile(r"^Avvisi \((\d+)\):$"), r"Warnings (\1):"),
     (re.compile(r"^Errori \((\d+)\):$"), r"Errors (\1):"),
     (re.compile(r"^Righe esportate: (\d+)$"), r"Rows exported: \1"),
@@ -518,8 +537,7 @@ _EN_TRANSLATIONS = {
     # Bake per esportazione (1.5.0).
     "Bake per esportazione": "Bake for export",
     "Bake dei generati": "Bake generated",
-    "Solo ossa selezionate": "Selected bones only",
-    "Range frame personalizzato": "Custom frame range",
+    "Solo ossa selezionate": "Selected bones only",    "Range frame personalizzato": "Custom frame range",
     "Frame inizio": "Start frame",
     "Frame fine": "End frame",
     "Dopo il bake": "After baking",
@@ -572,6 +590,39 @@ _EN_TRANSLATIONS = {
     "(keyframe comunque creati).": (
         "Backup not written: constraints not removed "
         "(keyframes were still created)."
+    ),
+    # Preparazione all'export e ripristino (1.5.0 M2).
+    "Bake ed esportazione": "Bake and export",
+    "Preparazione rapida": "Quick prep",
+    "Prepara all'export": "Prepare for export",
+    "Ripristina da backup": "Restore from backup",
+    "File di backup": "Backup file",
+    "Bake di tutti i constraint generati in ogni armatura della scena "
+    "sull'range frame di scena, poi li muta tutti: il rig resta "
+    "identico ma i keyframe reggono la posa per glTF/FBX. Avvisa dei "
+    "constraint di copia manuali ancora attivi, che il bake non tocca": (
+        "Bakes every generated constraint in every armature of the scene "
+        "over the scene frame range, then mutes them all: the rig stays "
+        "the same but keyframes hold the pose for glTF/FBX. Warns about "
+        "manual copy constraints still active, which the bake does not "
+        "touch"
+    ),
+    "Ricrea i constraint registrati in un backup "
+    "actd_replace_backup_*.json (modalita' Sostituisci e bake con "
+    "rimozione) e li rimette nel registro dei generati": (
+        "Recreates the constraints recorded in an "
+        "actd_replace_backup_*.json file (Replace mode and bake with "
+        "removal) and puts them back in the generated registry"
+    ),
+    "File actd_replace_backup_*.json da ripristinare": (
+        "actd_replace_backup_*.json file to restore"
+    ),
+    "Nessun constraint generato in scena: niente da preparare.": (
+        "No generated constraints in the scene: nothing to prepare."
+    ),
+    "Nessun file di backup selezionato.": "No backup file selected.",
+    "Schema del backup non riconosciuto: manca l'elenco righe.": (
+        "Backup schema not recognized: the row list is missing."
     ),
     "Manutenzione": "Maintenance",
     "Verifica rig": "Rig check",
