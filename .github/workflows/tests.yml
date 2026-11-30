@@ -73,3 +73,30 @@ jobs:
           grep -Eq '^blender_version_min *= *"4\.2\.0"' packaging/blender_manifest.toml
           grep -Eq '^type *= *"add-on"' packaging/blender_manifest.toml
           echo "manifest OK: blender_version_min=4.2.0, type=add-on"
+
+
+  # 5) Allineamento versioni via tools/scripts/check_versions.py (ACTD std).
+  check_versions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repository
+        uses: actions/checkout@v4
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Allineamento versioni
+        run: python tools/scripts/check_versions.py --root .
+
+  # 6) Zero path assoluti hardcoded via tools/scripts/hardcoded_paths.py.
+  hardcoded:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repository
+        uses: actions/checkout@v4
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Rileva path hardcoded
+        run: python tools/scripts/hardcoded_paths.py --root .

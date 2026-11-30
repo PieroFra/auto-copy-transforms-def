@@ -1,11 +1,19 @@
 param(
-    [string]$Blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
+    [string]$Blender = ''
 )
 
 # Costruisce lo ZIP dell'estensione partendo dal pacchetto generato dalla build.
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $root 'tools\scripts\find_blender.ps1')
+if ([string]::IsNullOrWhiteSpace($Blender)) {
+    $install = Get-BlenderInstall
+    if (-not $install -or [string]::IsNullOrWhiteSpace($install.BlenderExe)) {
+        throw "BLENDER_NOT_FOUND | Blender non trovato (tools/scripts/find_blender.ps1)"
+    }
+    $Blender = $install.BlenderExe
+}
 $stage = Join-Path ([System.IO.Path]::GetTempPath()) ('actd_ext_build_' + [guid]::NewGuid().ToString('N'))
 $dist = Join-Path $root 'dist'
 

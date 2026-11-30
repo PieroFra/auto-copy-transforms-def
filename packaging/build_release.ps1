@@ -1,5 +1,5 @@
 param(
-    [string]$Blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe',
+    [string]$Blender = '',
     [string]$Rar = '',
     [switch]$SkipRar
 )
@@ -55,7 +55,7 @@ function Resolve-RarExecutable {
 }
 
 if ($SkipRar) {
-    Write-Host '-SkipRar attivo: salto la ricerca di rar.exe/WinRAR e la creazione del RAR; si producono solo ZIP e SHA256.txt.'
+    Write-Host '-SkipRar attivo: salto la ricerca di rar.exe e la creazione del RAR; si producono solo ZIP e SHA256.txt.'
     $rarExe = $null
 } elseif ($Rar) {
     $rarExe = Resolve-RarExecutable -Name $Rar
@@ -66,9 +66,9 @@ if ($SkipRar) {
     $rarExe = $null
     foreach ($candidate in @(
         'rar.exe',
-        'WinRAR.exe',
-        'C:\Program Files\WinRAR\Rar.exe',
-        'C:\Program Files (x86)\WinRAR\Rar.exe'
+
+        'Rar.exe',
+        'Rar.exe'
     )) {
         $rarExe = Resolve-RarExecutable -Name $candidate
         if ($rarExe) {
@@ -76,7 +76,7 @@ if ($SkipRar) {
         }
     }
     if (-not $rarExe) {
-        throw 'RAR non trovato: installa rar.exe/WinRAR.exe o passa -Rar <percorso o comando>.'
+        throw 'RAR non trovato: installa rar.exe o passa -Rar <percorso o comando>.'
     }
 }
 
