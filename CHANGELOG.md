@@ -26,13 +26,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first (same schema as the JSON export); if the backup cannot be written,
   the constraints are left in place (keyframes are still created).
 
+### Fixed
+
+- **AXIS_ANGLE bake**: with the destination bone in Axis Angle rotation mode,
+  the baked pose diverged after mute/remove (up to ~0.7 matrix delta). Root
+  cause: on Blender 5.2 `rotation_axis_angle` is `(angle, x, y, z)` — the
+  angle is the FIRST element (Blender's own round-trip writes Rz(90°) as
+  `(1.5708, 0, 0, 1)`), while the bake wrote `(x, y, z, angle)`. Found by
+  adversarial bug hunt (case H3), fixed with a permanent regression test.
+
 ### Tests
 
-- New suite `test_mod_bake.py` (35 checks): keyframes on the right bones and
+- New suite `test_mod_bake.py` (37 checks): keyframes on the right bones and
   channels, visual equivalence after mute and after remove, backup JSON
   schema, KEEP/MUTE/REMOVE behaviors, selected-bones-only filter, custom
-  frame range, empty registry, parent-child chain basis conversion, bake
-  re-run. Full regression now 734 checks over 15 suites.
+  frame range, empty registry, parent-child chain basis conversion, AXIS_ANGLE
+  rotation mode, bake re-run. Full regression now 736 checks over 15 suites.
 
 ## [1.4.0] - 2026-11-30
 

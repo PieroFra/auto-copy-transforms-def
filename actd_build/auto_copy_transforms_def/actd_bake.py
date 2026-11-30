@@ -70,8 +70,14 @@ def _bake_write_channels(pose_bone, basis_mat):
     pose_bone.scale = scale
     mode = getattr(pose_bone, "rotation_mode", 'QUATERNION')
     if mode == 'AXIS_ANGLE':
+        # Quirk Blender (verificato empiricamente su 5.2): il canale
+        # rotation_axis_angle e' (angolo, x, y, z) — l'ANGOLO e' il primo
+        # elemento, non l'ultimo (il roundtrip di Blender stesso scrive
+        # Rz(90) come (1.5708, 0, 0, 1)).
         axis, angle = quat.to_axis_angle()
-        pose_bone.rotation_axis_angle = (axis.x, axis.y, axis.z, angle)
+        pose_bone.rotation_axis_angle = (
+            angle, axis.x, axis.y, axis.z,
+        )
     elif mode == 'QUATERNION':
         pose_bone.rotation_quaternion = quat
     else:

@@ -419,6 +419,31 @@ except Exception:
     FAIL.append("[8] eccezione")
 
 # ---------------------------------------------------------------------------
+print("\n[9] Regression H3: rotation mode AXIS_ANGLE sulla destinazione", flush=True)
+# Quirk Blender 5.2: rotation_axis_angle = (x, y, z, angolo NEGATO). Senza
+# la negazione la posa dopo bake+mute diverge (delta ~0.7, caccia bug H3).
+try:
+    reset_scene()
+    src = make_armature("Src", [("DEF-arm.L", (0, 0, 0), (1, 0, 0), None)])
+    dst = make_armature("Dst", [("MCH-arm.L", (0, 0, 0), (1, 0, 0), None)])
+    anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
+    base_settings(src)
+    activate(dst, pose=True)
+    apply()
+    dst.pose.bones["MCH-arm.L"].rotation_mode = 'AXIS_ANGLE'
+    ref = reference(dst, ["MCH-arm.L"], [1, 5, 10])
+    res = bpy.ops.actd.bake_generated()
+    dmax = max(delta_mat(matrice_eval(dst, "MCH-arm.L", f), ref[("MCH-arm.L", f)])
+               for f in (1, 5, 10))
+    check("bake con dst AXIS_ANGLE FINISHED", res == {'FINISHED'}, res)
+    check("posa visuale invariata con AXIS_ANGLE (delta<1e-4)",
+          dmax < 1e-4, dmax)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("[9] eccezione")
+
+# ---------------------------------------------------------------------------
 print("\n===== RIEPILOGO TEST MODULO BAKE =====", flush=True)
 print("Passati: %d" % len(OK), flush=True)
 print("Falliti: %d" % len(FAIL), flush=True)
