@@ -3,7 +3,7 @@
 # nello stesso spazio dei nomi, qui vanno riportati a mano.
 import importlib as _actd_imp
 
-_actd_prec = ("actd_header", "actd_i18n", "actd_tokens", "actd_registry", "actd_logic", "actd_properties", "actd_operators",)
+_actd_prec = ("actd_header", "actd_i18n", "actd_tokens", "actd_registry", "actd_logic", "actd_properties", "actd_operators", "actd_bake",)
 for _actd_nome in _actd_prec:
     for _actd_k, _actd_v in vars(
             _actd_imp.import_module("." + _actd_nome, __package__)).items():
@@ -136,6 +136,28 @@ class ACTD_PT_main(Panel):
         col.operator("actd.remove_generated", icon='TRASH')
         row = col.row(align=True)
         row.operator("actd.clean_registry", icon='BRUSH_DATA')
+
+        # ---------------- Bake per esportazione (v1.5.0) ----------------
+        # I constraint Copy Transforms non si esportano in glTF/FBX: il bake
+        # trasforma in keyframe i soli constraint generati (registro).
+        box = layout.box()
+        box.label(text="Bake per esportazione", icon='RENDER_ANIMATION')
+        bake = box.column(align=True)
+        bake.prop(settings, "bake_only_selected")
+        bake.prop(settings, "bake_after")
+        bake.prop(settings, "bake_use_custom_range")
+        if settings.bake_use_custom_range:
+            rng = bake.row(align=True)
+            rng.prop(settings, "bake_frame_start")
+            rng.prop(settings, "bake_frame_end")
+        bake.operator("actd.bake_generated", icon='KEYFRAME')
+        if settings.maintenance_report:
+            lines = _ui_report_lines(
+                _translate_report_text(settings.maintenance_report)
+            ) or [" "]
+            bake.label(text=lines[0], icon='TEXT')
+            for line in lines[1:]:
+                bake.label(text=line)
 
         # ---------------- Informazioni / README ----------------
         row = layout.row()

@@ -73,6 +73,7 @@ Tutto è pubblicato nella [pagina delle release](https://github.com/PieroFra/aut
 | Auto-prefisso | Stima prefissi come `DEF_` / `MCH_` / `ORG_` dai nomi osso, senza cambiare i default |
 | Impara pattern | Legge un constraint di copia esistente e riusa la regola sul resto del rig |
 | Manutenzione | Converti in manuali, pulisci registro, mute/unmute dei generati |
+| Bake per esportazione | Trasforma i constraint generati in keyframe visivi (glTF/FBX-safe), poi li lascia, muta o rimuove |
 | Export | Export di mappatura/registro in CSV o JSON |
 
 L'add-on installabile è un pacchetto Python generato da sorgenti modulari e non ha dipendenze esterne.

@@ -38,6 +38,13 @@ UPDATE_MODE_ITEMS = [
     ('UPDATE', "Aggiorna esistente", "Aggiorna i constraint già creati dall'addon"),
 ]
 
+# Azione sui constraint generati dopo il bake per l'export (v1.5.0).
+BAKE_AFTER_ITEMS = [
+    ('KEEP', "Lascia", "I constraint generati restano attivi"),
+    ('MUTE', "Muta", "I constraint generati vengono mutati: i keyframe reggono la posa"),
+    ('REMOVE', "Rimuovi", "I constraint generati vengono rimossi, con backup JSON automatico"),
+]
+
 SPACE_ITEMS = [
     ('WORLD', "World", "Spazio globale"),
     ('POSE', "Pose", "Spazio pose"),

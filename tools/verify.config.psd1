@@ -6,8 +6,8 @@
     # Runner dei test: produce sia la tabella per suite sia il riepilogo.
     Runner        = 'actd_build\run_all_tests.ps1'
     RunnerArgs    = @('-MaxParallel', '8')
-    # Totale atteso della regressione completa (14 suite).
-    ExpectedTotal = 699
+    # Totale atteso della regressione completa (15 suite).
+    ExpectedTotal = 734
     # Path sui quali viene misurata l'ampiezza del diff: i moduli sorgente e
     # i file generati del pacchetto (esclusi dal conteggio come artefatti build).
     DiffPaths     = @('actd_build/actd_mods', 'actd_build/auto_copy_transforms_def')

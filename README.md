@@ -73,6 +73,7 @@ Everything is published on the [release page](https://github.com/PieroFra/auto-c
 | Auto-prefix | Guesses likely prefixes such as `DEF_` / `MCH_` / `ORG_` from bone names, never silently changing defaults |
 | Learn pattern | Reads an existing copy constraint and reuses its rule on the rest of the rig |
 | Maintenance | Convert generated constraints to manual, clean the registry, mute/unmute generated constraints |
+| Bake for export | Turn the generated constraints into visual keyframes (glTF/FBX-safe), then keep, mute or remove them |
 | Export | Mapping/registry export to CSV or JSON |
 
 The installable add-on is a Python package generated from modular sources; it has no external dependencies.

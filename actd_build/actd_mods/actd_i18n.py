@@ -39,6 +39,22 @@ _REPORT_PATTERNS = (
     (re.compile(r"^Backup creato: (.+)$"), r"Backup created: \1"),
     (re.compile(r"^Backup non riuscito: sostituzione annullata$"),
      r"Backup failed: replacement aborted"),
+    # Righe del report del bake per esportazione (1.5.0).
+    (re.compile(
+        r"^Bake completato: (\d+) ossa, (\d+) keyframe, "
+        r"frame (\d+)-(\d+); constraint lasciati attivi$"),
+     r"Bake completed: \1 bones, \2 keyframes, frame \3-\4; "
+     r"constraints left active"),
+    (re.compile(
+        r"^Bake completato: (\d+) ossa, (\d+) keyframe, "
+        r"frame (\d+)-(\d+); constraint mutati: (\d+)$"),
+     r"Bake completed: \1 bones, \2 keyframes, frame \3-\4; "
+     r"constraints muted: \5"),
+    (re.compile(
+        r"^Bake completato: (\d+) ossa, (\d+) keyframe, "
+        r"frame (\d+)-(\d+); constraint rimossi: (\d+); backup: (.+)$"),
+     r"Bake completed: \1 bones, \2 keyframes, frame \3-\4; "
+     r"constraints removed: \5; backup: \6"),
     (re.compile(r"^Avvisi \((\d+)\):$"), r"Warnings (\1):"),
     (re.compile(r"^Errori \((\d+)\):$"), r"Errors (\1):"),
     (re.compile(r"^Righe esportate: (\d+)$"), r"Rows exported: \1"),
@@ -486,6 +502,64 @@ _EN_TRANSLATIONS = {
     "Riattiva generati": "Unmute generated",
     "Disattiva/Riattiva generati": "Mute/Unmute generated",
     "Generati disattivati": "Generated muted",
+    # Bake per esportazione (1.5.0).
+    "Bake per esportazione": "Bake for export",
+    "Bake dei generati": "Bake generated",
+    "Solo ossa selezionate": "Selected bones only",
+    "Range frame personalizzato": "Custom frame range",
+    "Frame inizio": "Start frame",
+    "Frame fine": "End frame",
+    "Dopo il bake": "After baking",
+    "Lascia": "Keep",
+    "Muta": "Mute",
+    "Rimuovi": "Remove",
+    "Trasforma in keyframe i constraint generati dall'addon (registro), "
+    "sull'range frame scelto, e poi li lascia, muta o rimuove: il rig "
+    "resta identico ma esportabile in glTF/FBX": (
+        "Turns the add-on generated constraints (registry) into keyframes "
+        "over the chosen frame range, then keeps, mutes or removes them: "
+        "the rig stays the same but becomes glTF/FBX exportable"
+    ),
+    "Bake solo le ossa selezionate in Pose Mode; disattivo = tutte "
+    "le ossa con constraint generati": (
+        "Bakes only the bones selected in Pose Mode; off = every bone "
+        "with generated constraints"
+    ),
+    "Usa il range frame indicato qui sotto invece di quello di scena": (
+        "Uses the frame range below instead of the scene range"
+    ),
+    "Primo frame del bake (con range personalizzato)": (
+        "First bake frame (with custom range)"
+    ),
+    "Ultimo frame del bake (con range personalizzato)": (
+        "Last bake frame (with custom range)"
+    ),
+    "Lascia: i constraint restano attivi. Muta: i constraint "
+    "generati vengono disattivati (i keyframe reggono la posa). "
+    "Rimuovi: i constraint generati vengono rimossi con backup JSON "
+    "automatico": (
+        "Keep: constraints stay active. Mute: generated constraints are "
+        "disabled (keyframes hold the pose). Remove: generated constraints "
+        "are removed with an automatic JSON backup"
+    ),
+    "I constraint generati restano attivi": "Generated constraints stay active",
+    "I constraint generati vengono mutati: i keyframe reggono la posa": (
+        "Generated constraints are muted: keyframes hold the pose"
+    ),
+    "I constraint generati vengono rimossi, con backup JSON automatico": (
+        "Generated constraints are removed, with an automatic JSON backup"
+    ),
+    "Nessun constraint generato da baked: registro vuoto.": (
+        "Nothing to bake: no generated constraints in the registry."
+    ),
+    "Range frame non valido: fine prima dell'inizio.": (
+        "Invalid frame range: end before start."
+    ),
+    "Backup non scritto: constraint non rimossi "
+    "(keyframe comunque creati).": (
+        "Backup not written: constraints not removed "
+        "(keyframes were still created)."
+    ),
     "Manutenzione": "Maintenance",
     "Verifica rig": "Rig check",
     "Mappatura e report": "Mapping and report",

@@ -12,6 +12,7 @@ _ORDER = (
     "actd_logic",
     "actd_properties",
     "actd_operators",
+    "actd_bake",
     "actd_ui",
     "actd_main",
 )

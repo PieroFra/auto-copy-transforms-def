@@ -277,6 +277,48 @@ class ACTD_Settings(PropertyGroup):
         default=DEFAULT_CONSTRAINT_NAME,
     )
 
+    # --- Bake per esportazione (v1.5.0) ---
+    # I constraint Copy Transforms non si esportano in glTF/FBX: il bake
+    # trasforma in keyframe i soli constraint generati (registro).
+    bake_only_selected: BoolProperty(
+        name="Solo ossa selezionate",
+        description=(
+            "Bake solo le ossa selezionate in Pose Mode; disattivo = tutte "
+            "le ossa con constraint generati"
+        ),
+        default=False,
+    )
+    bake_use_custom_range: BoolProperty(
+        name="Range frame personalizzato",
+        description=(
+            "Usa il range frame indicato qui sotto invece di quello di scena"
+        ),
+        default=False,
+    )
+    bake_frame_start: IntProperty(
+        name="Frame inizio",
+        description="Primo frame del bake (con range personalizzato)",
+        default=1,
+        soft_min=0,
+    )
+    bake_frame_end: IntProperty(
+        name="Frame fine",
+        description="Ultimo frame del bake (con range personalizzato)",
+        default=250,
+        soft_min=0,
+    )
+    bake_after: EnumProperty(
+        name="Dopo il bake",
+        description=(
+            "Lascia: i constraint restano attivi. Muta: i constraint "
+            "generati vengono disattivati (i keyframe reggono la posa). "
+            "Rimuovi: i constraint generati vengono rimossi con backup JSON "
+            "automatico"
+        ),
+        items=BAKE_AFTER_ITEMS,
+        default='MUTE',
+    )
+
     # --- Anteprima / report ---
     preview_items: CollectionProperty(type=ACTD_MappingItem)
     preview_index: IntProperty(default=0)

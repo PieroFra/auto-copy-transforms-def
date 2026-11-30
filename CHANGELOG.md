@@ -8,6 +8,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Repository:** <https://github.com/PieroFra/auto-copy-transforms-def>
 - **License:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html)
 
+## [Unreleased]
+
+### Added
+
+- **Bake for export**: new `actd.bake_generated` operator and "Bake per
+  esportazione" section turn the constraints the add-on generated (registry)
+  into visual keyframes, so the rig survives glTF/FBX export (Copy Transforms
+  constraints do not export). Two-phase bake: evaluated matrices are
+  collected with constraints active, then basis-equivalent keyframes are
+  written (location/rotation/scale) — the visual pose is unchanged within
+  1e-4 after the constraints are muted or removed.
+- Options: bake only the selected pose bones or every registry bone, custom
+  frame range instead of the scene range, and post-bake action — keep the
+  generated constraints, mute them (default) or remove them.
+- Removal reuses the 1.4.0 protection: an automatic JSON backup is written
+  first (same schema as the JSON export); if the backup cannot be written,
+  the constraints are left in place (keyframes are still created).
+
+### Tests
+
+- New suite `test_mod_bake.py` (35 checks): keyframes on the right bones and
+  channels, visual equivalence after mute and after remove, backup JSON
+  schema, KEEP/MUTE/REMOVE behaviors, selected-bones-only filter, custom
+  frame range, empty registry, parent-child chain basis conversion, bake
+  re-run. Full regression now 734 checks over 15 suites.
+
 ## [1.4.0] - 2026-11-30
 
 ### Breaking changes

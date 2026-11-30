@@ -124,6 +124,28 @@ class ACTD_PT_main(Panel):
         row = col.row(align=True)
         row.operator("actd.clean_registry", icon='BRUSH_DATA')
 
+        # ---------------- Bake per esportazione (v1.5.0) ----------------
+        # I constraint Copy Transforms non si esportano in glTF/FBX: il bake
+        # trasforma in keyframe i soli constraint generati (registro).
+        box = layout.box()
+        box.label(text="Bake per esportazione", icon='RENDER_ANIMATION')
+        bake = box.column(align=True)
+        bake.prop(settings, "bake_only_selected")
+        bake.prop(settings, "bake_after")
+        bake.prop(settings, "bake_use_custom_range")
+        if settings.bake_use_custom_range:
+            rng = bake.row(align=True)
+            rng.prop(settings, "bake_frame_start")
+            rng.prop(settings, "bake_frame_end")
+        bake.operator("actd.bake_generated", icon='KEYFRAME')
+        if settings.maintenance_report:
+            lines = _ui_report_lines(
+                _translate_report_text(settings.maintenance_report)
+            ) or [" "]
+            bake.label(text=lines[0], icon='TEXT')
+            for line in lines[1:]:
+                bake.label(text=line)
+
         # ---------------- Informazioni / README ----------------
         row = layout.row()
         row.operator(

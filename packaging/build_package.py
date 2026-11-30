@@ -19,7 +19,7 @@ Regole di build:
   diversi (nel monolite si sovrascrivevano in silenzio).
 
 Ordine dei moduli (logico, non alfabetico):
-header, i18n, tokens, registry, logic, properties, operators, ui, main.
+header, i18n, tokens, registry, logic, properties, operators, bake, ui, main.
 """
 
 import ast
@@ -46,6 +46,7 @@ ORDINE_MODULI = [
     "actd_logic.py",
     "actd_properties.py",
     "actd_operators.py",
+    "actd_bake.py",
     "actd_ui.py",
     "actd_main.py",
 ]

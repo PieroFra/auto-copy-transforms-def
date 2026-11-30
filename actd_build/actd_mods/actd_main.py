@@ -25,6 +25,7 @@ _classes = (
     ACTD_OT_diagnose,
     ACTD_OT_convert_to_manual,
     ACTD_OT_mute_all,
+    ACTD_OT_bake_generated,
     ACTD_OT_export_csv,
     ACTD_OT_export_json,
     ACTD_OT_show_info,

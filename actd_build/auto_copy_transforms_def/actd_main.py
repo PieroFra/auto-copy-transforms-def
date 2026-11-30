@@ -3,7 +3,7 @@
 # nello stesso spazio dei nomi, qui vanno riportati a mano.
 import importlib as _actd_imp
 
-_actd_prec = ("actd_header", "actd_i18n", "actd_tokens", "actd_registry", "actd_logic", "actd_properties", "actd_operators", "actd_ui",)
+_actd_prec = ("actd_header", "actd_i18n", "actd_tokens", "actd_registry", "actd_logic", "actd_properties", "actd_operators", "actd_bake", "actd_ui",)
 for _actd_nome in _actd_prec:
     for _actd_k, _actd_v in vars(
             _actd_imp.import_module("." + _actd_nome, __package__)).items():
@@ -38,6 +38,7 @@ _classes = (
     ACTD_OT_diagnose,
     ACTD_OT_convert_to_manual,
     ACTD_OT_mute_all,
+    ACTD_OT_bake_generated,
     ACTD_OT_export_csv,
     ACTD_OT_export_json,
     ACTD_OT_show_info,
