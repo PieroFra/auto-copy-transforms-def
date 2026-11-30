@@ -1,7 +1,7 @@
 # Test results
 
 Environment: **Blender 5.2 LTS**, headless mode. Results recorded by the latest
-regression run after the visual-review fixes (all 16 suites rerun).
+regression run after the visual-review fixes (all 18 suites rerun).
 
 Command used for every suite:
 
@@ -37,7 +37,10 @@ suite Blender headless, con controllo dei conteggi attesi.
 | `test_i18n.py` | 65/65 | SUPERATO |
 | `test_mod7.py` | 50/50 | SUPERATO |
 
-**Total: 789/789 passed, 0 failures.**
+| `test_hunt_bake.py` | 19/19 | SUPERATO |
+| `test_hunt_m2.py` | 16/16 | SUPERATO |
+
+**Total: 824/824 passed, 0 failures.**
 
 Nell'esecuzione corrente `test_mod1.py`–`test_mod4.py` totalizzano **132/132**.
 

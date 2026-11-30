@@ -60,8 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rotation mode, bake re-run, export prep on every armature, manual-constraint
   warning, empty scene. New suite `test_mod_restore.py` (31 checks): full
   REMOVE -> restore cycle, duplicate restore, invalid files, invalid rows,
-  muted state, spaces/influence round-trip. Full regression now 789 checks
-  over 16 suites.
+  muted state, spaces/influence round-trip. Adversarial hunt suites `test_hunt_bake.py` (19 checks) and
+  `test_hunt_m2.py` (16 checks) are now part of the runner. Full
+  regression now 824 checks over 18 suites.
 
 ## [1.4.0] - 2026-11-30
 

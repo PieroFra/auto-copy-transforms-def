@@ -26,8 +26,9 @@ documentate in questo file. Le date si riferiscono all'anno 2026.
 
 ### Test
 
-- `test_mod_bake.py` (59 controlli) e `test_mod_restore.py` (31):
-  regressione completa 789 controlli su 16 suite.
+- `test_mod_bake.py` (59 controlli), `test_mod_restore.py` (31) e le due
+  suite di caccia (19 + 16): regressione completa 824 controlli su 18
+  suite.
 
 ## [1.4.0] - 2026-11-30
 
