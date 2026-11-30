@@ -442,6 +442,7 @@ def _collect_replace_targets(arm_obj, results, selected, con_type, scelta):
                 getattr(con, "owner_space", ""),
             ),
             "stato": "muto" if con.mute else "attivo",
+            "posizione": pose_bone.constraints.find(con.name),
             "generato": generato,
             "timestamp": stamp,
         })
@@ -1084,6 +1085,19 @@ _RESTORE_TYPES = frozenset((
 ))
 
 
+def _restore_field(row, key):
+    """Campo del backup come stringa: None o tipi non stringa non fanno crash."""
+    val = row.get(key)
+    if val is None:
+        return ""
+    if isinstance(val, str):
+        return val
+    try:
+        return str(val)
+    except Exception:
+        return ""
+
+
 class ACTD_OT_restore_backup(Operator):
     """Ricrea i constraint rimossi da un file di backup JSON dell'addon."""
 
@@ -1092,7 +1106,8 @@ class ACTD_OT_restore_backup(Operator):
     bl_description = (
         "Ricrea i constraint registrati in un backup "
         "actd_replace_backup_*.json (modalita' Sostituisci e bake con "
-        "rimozione) e li rimette nel registro dei generati"
+        "rimozione), con la stessa posizione nello stack, e li rimette nel "
+        "registro dei generati"
     )
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -1144,62 +1159,92 @@ class ACTD_OT_restore_backup(Operator):
             if not isinstance(row, dict):
                 saltati += 1
                 continue
-            arm = bpy.data.objects.get(row.get("armatura", ""))
+            arm_name = _restore_field(row, "armatura")
+            bone_name = _restore_field(row, "osso")
+            con_name = _restore_field(row, "constraint")
+            con_type = _restore_field(row, "tipo")
+            arm = bpy.data.objects.get(arm_name) if arm_name else None
             pose_bone = (
-                arm.pose.bones.get(row.get("osso", ""))
-                if arm is not None and getattr(arm, "type", None) == 'ARMATURE'
+                arm.pose.bones.get(bone_name)
+                if (arm is not None and getattr(arm, "type", None) == 'ARMATURE'
+                    and bone_name)
                 else None
             )
-            con_type = row.get("tipo", "")
             if pose_bone is None or con_type not in _RESTORE_TYPES:
                 saltati += 1
                 continue
-            con_name = row.get("constraint", "")
-            if con_name and con_name in {
-                c.name for c in pose_bone.constraints
-            }:
-                # Il constraint esiste gia' (restore doppio o rimosso e
-                # ricreato a mano): non si duplica nulla.
+            # Gia' presente solo se coincide NOME **e** TIPO: un omonimo di
+            # tipo diverso viene ricreato (Blender gli aggiunge il suffisso).
+            esistenti = {(c.name, c.type) for c in pose_bone.constraints}
+            if con_name and (con_name, con_type) in esistenti:
                 gia_presenti += 1
                 continue
             try:
                 con = pose_bone.constraints.new(con_type)
-            except TypeError:
+            except (TypeError, RuntimeError):
                 saltati += 1
                 continue
-            if con_name:
-                con.name = con_name
-            target = bpy.data.objects.get(row.get("target_object", ""))
-            if target is not None:
-                con.target = target
-            subtarget = row.get("sorgente", "")
-            if subtarget:
-                try:
-                    con.subtarget = subtarget
-                except (TypeError, RuntimeError):
-                    pass
             try:
-                con.influence = float(row.get("influenza", 1.0) or 1.0)
-            except (TypeError, ValueError):
-                pass
-            spazi = str(row.get("spazi", "")).split("/")
-            if len(spazi) == 2:
+                if con_name:
+                    con.name = con_name
+                target_name = _restore_field(row, "target_object")
+                target = (
+                    bpy.data.objects.get(target_name) if target_name else None
+                )
+                if target is not None:
+                    con.target = target
+                subtarget = _restore_field(row, "sorgente")
+                if subtarget:
+                    try:
+                        con.subtarget = subtarget
+                    except (TypeError, RuntimeError):
+                        pass
                 try:
-                    con.target_space = spazi[0]
+                    con.influence = float(row.get("influenza", 1.0) or 1.0)
                 except (TypeError, ValueError):
                     pass
+                spazi = _restore_field(row, "spazi").split("/")
+                if len(spazi) == 2:
+                    try:
+                        con.target_space = spazi[0]
+                    except (TypeError, ValueError):
+                        pass
+                    try:
+                        con.owner_space = spazi[1]
+                    except (TypeError, ValueError):
+                        pass
+                mix = _restore_field(row, "mix_mode")
+                if mix:
+                    try:
+                        con.mix_mode = mix
+                    except (AttributeError, TypeError, ValueError):
+                        pass
+                con.mute = _restore_field(row, "stato") == "muto"
+                # Posizione nello stack: il backup la registra, il ripristino
+                # la rimette (altrimenti il constraint finisce in fondo e la
+                # posa cambia quando convive con altri constraint).
                 try:
-                    con.owner_space = spazi[1]
+                    posizione = int(row.get("posizione"))
                 except (TypeError, ValueError):
-                    pass
-            mix = row.get("mix_mode", "")
-            if mix:
+                    posizione = None
+                if posizione is not None:
+                    corrente = pose_bone.constraints.find(con.name)
+                    massimo = len(pose_bone.constraints) - 1
+                    if (corrente != -1 and massimo >= 0
+                            and corrente != min(posizione, massimo)):
+                        pose_bone.constraints.move(
+                            corrente, min(posizione, massimo)
+                        )
+                _mark_generated(arm, pose_bone, con, target, subtarget)
+            except Exception:
+                # Nessuno stato parziale: se la riga non si completa, il
+                # constraint appena creato viene rimosso.
                 try:
-                    con.mix_mode = mix
-                except (AttributeError, TypeError, ValueError):
+                    pose_bone.constraints.remove(con)
+                except Exception:
                     pass
-            con.mute = row.get("stato") == "muto"
-            _mark_generated(arm, pose_bone, con, target, subtarget)
+                saltati += 1
+                continue
             ripristinati += 1
 
         msg = (

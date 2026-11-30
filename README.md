@@ -254,7 +254,7 @@ test_func1.py           functional copy check
 test_mod7.py            replace backups and registry classification
 ```
 
-Run the canonical audit (all 12 suites, with each `test_out.txt`
+Run the canonical audit (all 16 suites, with each `test_out.txt`
 checked and the expected per-suite counts enforced):
 
 ```powershell
@@ -282,7 +282,7 @@ invoke Blender directly, for example:
   --background --factory-startup --python actd_build\test_actd.py
 ```
 
-Audit status: **652/652 checks passed, 0 failures** on Blender 5.2. The runner
+Audit status: **789/789 checks passed, 0 failures** (16 suites) on Blender 5.2. The runner
 expects: `test_mod1.py` 40, `test_mod2.py` 18, `test_mod3.py` 24,
 `test_mod4.py` 43, `test_func1.py` 5, `test_actd.py` 106,
 `test_mod_types.py` 49, `test_mod_autoprefix.py` 35,

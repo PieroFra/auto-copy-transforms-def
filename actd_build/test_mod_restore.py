@@ -94,6 +94,14 @@ def anima(src, bone_name, frames):
         pb.keyframe_insert("rotation_euler", frame=f)
 
 
+def tmp_json(name, payload):
+    """Scrive un file JSON temporaneo e ne ritorna il percorso."""
+    path = os.path.join(bpy.app.tempdir, name)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False)
+    return path
+
+
 def backup_pattern():
     return os.path.join(bpy.app.tempdir, "actd_replace_backup_Dst_*.json")
 
@@ -296,6 +304,98 @@ except Exception:
     import traceback
     traceback.print_exc()
     FAIL.append("R5 eccezione")
+
+# ---------------------------------------------------------------------------
+print("\n[R6] Campi null / non stringa: niente crash, niente stato parziale", flush=True)
+try:
+    reset_scene()
+    dst = make_armature("Dst", ["MCH-arm.L"])
+    activate(dst, pose=True)
+    rows = [
+        {"armatura": None, "osso": "MCH-arm.L", "constraint": "x",
+         "tipo": "COPY_TRANSFORMS", "sorgente": "", "target_object": "",
+         "influenza": "1.0", "spazi": "WORLD/WORLD", "stato": "attivo"},
+        {"armatura": "Dst", "osso": None, "constraint": "y",
+         "tipo": "COPY_TRANSFORMS", "sorgente": "", "target_object": "",
+         "influenza": "1.0", "spazi": "WORLD/WORLD", "stato": "attivo"},
+        {"armatura": "Dst", "osso": "MCH-arm.L", "constraint": 5,
+         "tipo": "COPY_ROTATION", "sorgente": "", "target_object": "",
+         "influenza": "1.0", "spazi": "WORLD/WORLD", "stato": "attivo"},
+        {"armatura": ["lista"], "osso": {"d": 1}, "constraint": None,
+         "tipo": None, "sorgente": None, "target_object": None,
+         "influenza": None, "spazi": None, "stato": None},
+    ]
+    path = tmp_json("actd_r6.json", {"versione": "1.5.0", "righe": rows})
+    res = bpy.ops.actd.restore_backup(filepath=path)
+    cons = dst.pose.bones["MCH-arm.L"].constraints
+    check("R6 campi null/non stringa: FINISHED", res == {'FINISHED'}, res)
+    check("R6 nessun constraint parziale fuori dal registro",
+          all(addon._is_generated(dst, dst.pose.bones["MCH-arm.L"], c)
+              for c in cons),
+          [(c.name, c.type) for c in cons])
+    rep = bpy.context.scene.actd_settings.maintenance_report
+    check("R6 report con saltati contati", "saltati" in rep, rep)
+    os.remove(path)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("R6 eccezione")
+
+# ---------------------------------------------------------------------------
+print("\n[R7] Omonimo di tipo diverso: viene ricreato (D8)", flush=True)
+try:
+    reset_scene()
+    src = make_armature("Src", ["DEF-arm.L"])
+    dst = make_armature("Dst", ["MCH-arm.L"])
+    activate(dst, pose=True)
+    pb = dst.pose.bones["MCH-arm.L"]
+    # constraint manuale con lo stesso nome che portera' il backup
+    pre = pb.constraints.new('COPY_LOCATION')
+    pre.name = "C1"
+    path = tmp_json("actd_r7.json", {"versione": "1.5.0", "righe": [{
+        "armatura": "Dst", "osso": "MCH-arm.L", "constraint": "C1",
+        "tipo": "COPY_TRANSFORMS", "sorgente": "DEF-arm.L",
+        "target_object": "Src", "influenza": "1.0",
+        "spazi": "WORLD/WORLD", "stato": "attivo",
+    }]})
+    res = bpy.ops.actd.restore_backup(filepath=path)
+    tipi = sorted(c.type for c in pb.constraints)
+    check("R7 omonimo tipo diverso: FINISHED", res == {'FINISHED'}, res)
+    check("R7 crea COPY_TRANSFORMS accanto al COPY_LOCATION",
+          tipi == ['COPY_LOCATION', 'COPY_TRANSFORMS'], tipi)
+    os.remove(path)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("R7 eccezione")
+
+# ---------------------------------------------------------------------------
+print("\n[R8] Posizione nello stack ripristinata (D5)", flush=True)
+try:
+    reset_scene()
+    src = make_armature("Src", ["DEF-arm.L"])
+    dst = make_armature("Dst", ["MCH-arm.L"])
+    activate(dst, pose=True)
+    pb = dst.pose.bones["MCH-arm.L"]
+    # backup con posizione 0 su un osso che ha gia' un altro constraint
+    altro = pb.constraints.new('LIMIT_ROTATION')
+    altro.name = "LIMITE"
+    path = tmp_json("actd_r8.json", {"versione": "1.5.0", "righe": [{
+        "armatura": "Dst", "osso": "MCH-arm.L", "constraint": "RIPRISTINATO",
+        "tipo": "COPY_TRANSFORMS", "sorgente": "DEF-arm.L",
+        "target_object": "Src", "influenza": "1.0",
+        "spazi": "WORLD/WORLD", "stato": "attivo", "posizione": 0,
+    }]})
+    res = bpy.ops.actd.restore_backup(filepath=path)
+    ordine = [c.name for c in pb.constraints]
+    check("R8 restore con posizione: FINISHED", res == {'FINISHED'}, res)
+    check("R8 constraint in cima allo stack",
+          ordine and ordine[0] == "RIPRISTINATO", ordine)
+    os.remove(path)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("R8 eccezione")
 
 # ---------------------------------------------------------------------------
 print("\n===== RIEPILOGO TEST MODULO RESTORE =====", flush=True)

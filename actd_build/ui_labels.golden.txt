@@ -6,6 +6,7 @@ Armatura sorgente
 Armatura sorgente
 AUTO COPY TRANSFORMS DEF
 Avvio rapido
+Bake dei generati
 Bake per esportazione
 Bone collections non disponibili
 Collection destinazione
@@ -45,6 +46,7 @@ Nome constraint
 Opzioni constraint
 Pattern di mappatura
 Posizione
+Prepara all'export
 Preparazione rapida
 Preset
 Preset destinazione:

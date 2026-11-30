@@ -284,7 +284,7 @@ avvia Blender direttamente, ad esempio:
   --background --factory-startup --python actd_build\test_actd.py
 ```
 
-Esito dell'audit: **652/652 controlli superati, 0 falliti** su Blender 5.2. Il runner
+Esito dell'audit: **789/789 controlli superati, 0 falliti** (16 suite) su Blender 5.2. Il runner
 si aspetta: `test_mod1.py` 40, `test_mod2.py` 18, `test_mod3.py` 24,
 `test_mod4.py` 43, `test_func1.py` 5, `test_actd.py` 106,
 `test_mod_types.py` 49, `test_mod_autoprefix.py` 35,

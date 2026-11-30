@@ -408,8 +408,9 @@ except Exception:
 
 # ---------------------------------------------------------------------------
 print("\n[9] Regression H3: rotation mode AXIS_ANGLE sulla destinazione", flush=True)
-# Quirk Blender 5.2: rotation_axis_angle = (x, y, z, angolo NEGATO). Senza
-# la negazione la posa dopo bake+mute diverge (delta ~0.7, caccia bug H3).
+# Quirk Blender 5.2: rotation_axis_angle = (ANGOLO, x, y, z) - l'angolo e' il
+# PRIMO elemento (roundtrip Blender: Rz(90) => (1.5708, 0, 0, 1)). Scrivendolo
+# come (x, y, z, angolo) la posa dopo bake+mute diverge (~0.7, caccia H3).
 try:
     reset_scene()
     src = make_armature("Src", [("DEF-arm.L", (0,0,0), (1,0,0), None)])
@@ -516,6 +517,127 @@ except Exception:
     import traceback
     traceback.print_exc()
     FAIL.append("[12] eccezione")
+
+# ---------------------------------------------------------------------------
+print("\n[13] Rilevatore shear: unit test deterministico (D4)", flush=True)
+try:
+    from mathutils import Matrix
+    normale = Matrix.LocRotScale(
+        (0.3, 0.1, 0.0), Matrix.Rotation(0.7, 4, 'Z').to_quaternion(),
+        (2.0, 1.0, 1.0),
+    )
+    loc, quat, sc = normale.decompose()
+    check("13 matrice T/R/S senza shear: nessun avviso",
+          addon._bake_ha_shear(normale, loc, quat, sc) is False)
+    # shear sintetico: colonna 1 inclinata -> non rappresentabile come R*S
+    shear = Matrix.LocRotScale(
+        (0.0, 0.0, 0.0), Matrix.Rotation(0.7, 4, 'Z').to_quaternion(),
+        (1.0, 1.0, 1.0),
+    )
+    shear[0][1] = 0.4
+    loc2, quat2, sc2 = shear.decompose()
+    check("13 matrice con shear: avviso rilevato",
+          addon._bake_ha_shear(shear, loc2, quat2, sc2) is True)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("[13] eccezione")
+
+# ---------------------------------------------------------------------------
+print("\n[14] Voce orfana nel registro: nessun keyframe inutile (D9)", flush=True)
+try:
+    reset_scene()
+    bpy.context.scene.frame_start = 1
+    bpy.context.scene.frame_end = 10
+    src = make_armature("Src", [("DEF-arm.L", (0, 0, 0), (1, 0, 0), None), ("DEF-leg.L", (0, 0, 0), (0, 1, 0), None)])
+    dst = make_armature("Dst", [("MCH-arm.L", (0, 0, 0), (1, 0, 0), None), ("MCH-leg.L", (0, 0, 0), (0, 1, 0), None)])
+    anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
+    anima_sorgente(src, "DEF-leg.L", [1, 5, 10])
+    base_settings(src)
+    activate(dst, pose=True)
+    apply()
+    # cancella a mano uno dei due constraint: la voce resta nel registro
+    pb_leg = dst.pose.bones["MCH-leg.L"]
+    pb_leg.constraints.remove(pb_leg.constraints[0])
+    check("14 setup: voce orfana nel registro", "MCH-leg.L" in addon._read_registry(dst))
+    res = bpy.ops.actd.bake_generated()
+    rep = bpy.context.scene.actd_settings.maintenance_report
+    check("14 bake FINISHED con orfano", res == {'FINISHED'}, res)
+    check("14 osso orfano senza keyframe",
+          not ha_fcurve(dst, "MCH-leg.L", "rotation_quaternion"))
+    check("14 report conta una sola osso", "1 ossa" in rep, rep)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("[14] eccezione")
+
+# ---------------------------------------------------------------------------
+print("\n[15] Solo selezionate senza selezione: messaggio corretto (D10)", flush=True)
+try:
+    reset_scene()
+    bpy.context.scene.frame_start = 1
+    bpy.context.scene.frame_end = 10
+    src = make_armature("Src", [("DEF-arm.L", (0, 0, 0), (1, 0, 0), None)])
+    dst = make_armature("Dst", [("MCH-arm.L", (0, 0, 0), (1, 0, 0), None)])
+    anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
+    s = base_settings(src)
+    activate(dst, pose=True)
+    apply()
+    for pb in dst.pose.bones:
+        pb.select = False
+    s.bake_only_selected = True
+    res = bpy.ops.actd.bake_generated()
+    rep = bpy.context.scene.actd_settings.maintenance_report
+    check("15 nessuna selezione: CANCELLED", res == {'CANCELLED'}, res)
+    check("15 messaggio parla di selezione, non di registro vuoto",
+          "Nessun osso selezionato" in rep, rep)
+    s.bake_only_selected = False
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("[15] eccezione")
+
+# ---------------------------------------------------------------------------
+print("\n[16] export_prep ignora armature in collection esclusa (D3)", flush=True)
+try:
+    reset_scene()
+    bpy.context.scene.frame_start = 1
+    bpy.context.scene.frame_end = 10
+    src = make_armature("Src", [("DEF-arm.L", (0, 0, 0), (1, 0, 0), None), ("DEF-leg.L", (0, 0, 0), (0, 1, 0), None)])
+    dst1 = make_armature("Dst1", [("MCH-arm.L", (0, 0, 0), (1, 0, 0), None)])
+    dst2 = make_armature("Dst2", [("MCH-leg.L", (0, 0, 0), (0, 1, 0), None)])
+    anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
+    anima_sorgente(src, "DEF-leg.L", [1, 5, 10])
+    base_settings(src)
+    activate(dst1, pose=True)
+    apply()
+    activate(dst2, pose=True)
+    apply()
+    # Dst2 in una collection esclusa dal view layer
+    coll = bpy.data.collections.new("ACTD_TEST_EXCLUSA")
+    bpy.context.scene.collection.children.link(coll)
+    for c in list(dst2.users_collection):
+        c.objects.unlink(dst2)
+    coll.objects.link(dst2)
+    coll.hide_viewport = True
+    bpy.context.view_layer.layer_collection.children["ACTD_TEST_EXCLUSA"].exclude = True
+    bpy.context.view_layer.update()
+    activate(dst1, pose=True)
+    res = bpy.ops.actd.export_prep()
+    rep = bpy.context.scene.actd_settings.maintenance_report
+    check("16 export_prep FINISHED", res == {'FINISHED'}, res)
+    check("16 report conta 1 armatura", "1 armature" in rep, rep)
+    check("16 armatura esclusa senza keyframe",
+          dst2.animation_data is None or dst2.animation_data.action is None,
+          dst2.animation_data)
+    check("16 constraint armatura esclusa NON mutato",
+          not dst2.pose.bones["MCH-leg.L"].constraints[0].mute)
+    # pulizia collection
+    bpy.context.view_layer.layer_collection.children["ACTD_TEST_EXCLUSA"].exclude = False
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("[16] eccezione")
 
 # ---------------------------------------------------------------------------
 print("\n===== RIEPILOGO TEST MODULO BAKE =====", flush=True)

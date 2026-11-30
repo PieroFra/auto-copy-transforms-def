@@ -1,4 +1,4 @@
-AUTO COPY TRANSFORMS DEF v1.3.2
+AUTO COPY TRANSFORMS DEF v1.5.0
 ===============================
 
 Creator: Pierfrancesco Diodato
@@ -21,6 +21,14 @@ MAIN FEATURES
 - Pre-flight rig diagnostics.
 - Auto-prefix and pattern learning from an existing constraint.
 - Maintenance: convert to manual, clean registry, mute, CSV/JSON export.
+- Bake for export (1.5.0): turns the generated constraints into visual
+  keyframes (glTF/FBX-safe), then keeps, mutes or removes them.
+- Export prep (1.5.0): one click bakes and mutes every generated
+  constraint in the scene, warning about manual copy constraints that
+  will not export.
+- Restore from backup (1.5.0): recreates the constraints recorded in an
+  actd_replace_backup_*.json file, with name, type, target, influence,
+  spaces, mute state and stack position, back in the generated registry.
 - "Info / README" button in the sidebar with author and license.
 
 
@@ -29,7 +37,7 @@ INSTALL AS AN EXTENSION (Blender 4.2+ / 5.x)
 1. Open Blender.
 2. Edit > Preferences > Get Extensions.
 3. Top-right arrow > "Install from Disk...".
-4. Select auto_copy_transforms_def-1.3.2.zip.
+4. Select auto_copy_transforms_def-1.5.0.zip.
 5. Enable "Auto Copy Transforms DEF".
 6. In the 3D View press N and open the "Auto Copy Transforms" tab.
 

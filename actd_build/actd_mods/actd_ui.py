@@ -395,12 +395,14 @@ class ACTD_PT_bake(Panel):
             rng = bake.row(align=True)
             rng.prop(settings, "bake_frame_start")
             rng.prop(settings, "bake_frame_end")
-        bake.operator("actd.bake_generated", icon='KEYFRAME')
+        bake.operator("actd.bake_generated", text="Bake dei generati",
+                     icon='KEYFRAME')
 
         # Un click per tutta la scena: bake + mute di tutti i generati.
         box = layout.box()
         box.label(text="Preparazione rapida", icon='EXPORT')
-        box.operator("actd.export_prep", icon='CHECKMARK')
+        box.operator("actd.export_prep", text="Prepara all'export",
+                     icon='CHECKMARK')
 
         if settings.maintenance_report:
             box = layout.box()

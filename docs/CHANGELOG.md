@@ -3,6 +3,40 @@
 Tutte le modifiche rilevanti di A.C.T.D. (Auto Copy Transforms DEF) sono
 documentate in questo file. Le date si riferiscono all'anno 2026.
 
+## [1.5.0] - 2026-11-30
+
+### Aggiunto
+
+- Bake per esportazione (`actd.bake_generated`): trasforma in keyframe
+  visivi i soli constraint generati (registro), con azione post-bake
+  lascia / muta / rimuovi (rimozione con backup JSON automatico).
+- Preparazione all'export (`actd.export_prep`): un click fa bake e mute di
+  tutti i generati in scena, con avviso dei constraint manuali che non si
+  esporteranno e rilevamento dello shear non rappresentabile.
+- Ripristino da backup (`actd.restore_backup`): ricrea i constraint da un
+  file `actd_replace_backup_*.json` (nome, tipo, target, influenza, spazi,
+  stato muto e posizione nello stack) e li rimette nel registro.
+- Pannello dedicato "Bake ed esportazione"; pulsante Ripristina in
+  Manutenzione.
+
+### Corretto
+
+- AXIS_ANGLE: `rotation_axis_angle` su Blender 5.2 è `(angolo, x, y, z)`;
+  il bake scriveva `(x, y, z, angolo)` e la posa divergeva dopo mute.
+
+### Test
+
+- `test_mod_bake.py` (59 controlli) e `test_mod_restore.py` (31):
+  regressione completa 789 controlli su 16 suite.
+
+## [1.4.0] - 2026-11-30
+
+### Cambiamenti incompatibili
+
+- REPLACE protetto: i constraint manuali si rimuovono solo con conferma
+  esplicita, e un backup JSON automatico viene scritto prima di ogni
+  sostituzione (se il backup non si scrive, la sostituzione è annullata).
+
 ## [1.3.2] - 2026-11-16
 
 ### Corretto

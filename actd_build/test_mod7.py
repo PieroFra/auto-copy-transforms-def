@@ -513,10 +513,11 @@ try:
     payload = load_backup(path_8)
     righe = payload.get("righe", [])
     riga = next((r for r in righe if r.get("constraint") == "MANUALE_H"), {})
+    # Schema 1.5.0: la posizione nello stack serve al ripristino (D5).
     schema_riga = {
         "armatura", "osso", "constraint", "tipo", "sorgente",
         "target_object", "influenza", "mix_mode", "spazi", "stato",
-        "generato", "timestamp",
+        "posizione", "generato", "timestamp",
     }
 
     check("backup creato con le tre righe attese",
@@ -528,7 +529,7 @@ try:
     check("versione del backup uguale a bl_info",
           payload.get("versione") == versione_attesa,
           (payload.get("versione"), versione_attesa))
-    check("la riga ha esattamente i 12 campi dello schema",
+    check("la riga ha esattamente i 13 campi dello schema",
           bool(riga) and set(riga.keys()) == schema_riga,
           sorted(riga.keys()))
     check("campi descrittivi della riga",

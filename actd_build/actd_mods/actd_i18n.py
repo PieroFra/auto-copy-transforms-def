@@ -55,6 +55,36 @@ _REPORT_PATTERNS = (
         r"frame (\d+)-(\d+); constraint rimossi: (\d+); backup: (.+)$"),
      r"Bake completed: \1 bones, \2 keyframes, frame \3-\4; "
      r"constraints removed: \5; backup: \6"),
+    # Messaggi statici dei nuovi operatori (i report si traducono SOLO con
+    # queste regex: le chiavi statiche non vengono consultate da
+    # _translate_report_text).
+    (re.compile(r"^Nessun constraint generato da baked: registro vuoto\.$"),
+     r"Nothing to bake: no generated constraints in the registry."),
+    (re.compile(
+        r"^Nessun osso selezionato da baked: deseleziona 'Solo ossa "
+        r"selezionate' o seleziona le ossa\.$"),
+     r"No bone selected for baking: turn off 'Selected bones only' or "
+     r"select the bones."),
+    (re.compile(r"^Range frame non valido: fine prima dell'inizio\.$"),
+     r"Invalid frame range: end before start."),
+    (re.compile(
+        r"^Backup non scritto: constraint non rimossi "
+        r"\(keyframe comunque creati\)\.$"),
+     r"Backup not written: constraints not removed "
+     r"(keyframes were still created)."),
+    (re.compile(
+        r"^Nessun constraint generato in scena: niente da preparare\.$"),
+     r"No generated constraints in the scene: nothing to prepare."),
+    (re.compile(r"^Nessun file di backup selezionato\.$"),
+     r"No backup file selected."),
+    (re.compile(
+        r"^Schema del backup non riconosciuto: manca l'elenco righe\.$"),
+     r"Backup schema not recognized: the row list is missing."),
+    (re.compile(
+        r"^Avviso: (\d+) ossa con shear non rappresentabile nei canali "
+        r"T/R/S \(padre con scala non uniforme\): la posa puo' divergere\.$"),
+     r"Warning: \1 bones with shear not representable in T/R/S channels "
+     r"(parent with non-uniform scale): the pose may diverge."),
     # Righe del report della preparazione all'export e del ripristino.
     (re.compile(
         r"^Preparazione all'export completata: (\d+) armature, (\d+) ossa, "
@@ -532,7 +562,7 @@ _EN_TRANSLATIONS = {
     "Muta": "Mute",
     "Rimuovi": "Remove",
     "Trasforma in keyframe i constraint generati dall'addon (registro), "
-    "sull'range frame scelto, e poi li lascia, muta o rimuove: il rig "
+    "sul range frame scelto, e poi li lascia, muta o rimuove: il rig "
     "resta identico ma esportabile in glTF/FBX": (
         "Turns the add-on generated constraints (registry) into keyframes "
         "over the chosen frame range, then keeps, mutes or removes them: "

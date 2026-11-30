@@ -18,7 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   constraints do not export). Two-phase bake: evaluated matrices are
   collected with constraints active, then basis-equivalent keyframes are
   written (location/rotation/scale) — the visual pose is unchanged within
-  1e-4 after the constraints are muted or removed.
+  1e-4 after the constraints are muted or removed, for poses representable
+  by Blender's T/R/S channels. Shear (non-uniform scaling combined with
+  rotation) cannot be stored in pose channels: the bake detects it and
+  reports it as a warning instead of silently approximating.
 - Options: bake only the selected pose bones or every registry bone, custom
   frame range instead of the scene range, and post-bake action — keep the
   generated constraints, mute them (default) or remove them.
@@ -50,14 +53,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Tests
 
-- New suite `test_mod_bake.py` (47 checks): keyframes on the right bones and
+- New suite `test_mod_bake.py` (59 checks): keyframes on the right bones and
   channels, visual equivalence after mute and after remove, backup JSON
   schema, KEEP/MUTE/REMOVE behaviors, selected-bones-only filter, custom
   frame range, empty registry, parent-child chain basis conversion, AXIS_ANGLE
   rotation mode, bake re-run, export prep on every armature, manual-constraint
-  warning, empty scene. New suite `test_mod_restore.py` (24 checks): full
+  warning, empty scene. New suite `test_mod_restore.py` (31 checks): full
   REMOVE -> restore cycle, duplicate restore, invalid files, invalid rows,
-  muted state, spaces/influence round-trip. Full regression now 770 checks
+  muted state, spaces/influence round-trip. Full regression now 789 checks
   over 16 suites.
 
 ## [1.4.0] - 2026-11-30

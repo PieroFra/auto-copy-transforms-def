@@ -86,6 +86,9 @@ def _bake_target_bones(arm_obj, only_selected):
         pose_bone = arm_obj.pose.bones.get(bone_name)
         if pose_bone is None:
             continue
+        # Voce orfana (constraint cancellato a mano): niente keyframe inutili.
+        if not _find_all_generated(arm_obj, pose_bone):
+            continue
         if only_selected and not _is_pose_bone_selected(pose_bone):
             continue
         pose_bones.append(pose_bone)
@@ -123,10 +126,29 @@ def _bake_collect_matrices(context, arm_obj, pose_bones, frame_start, frame_end)
     return per_frame
 
 
+def _bake_ha_shear(basis_mat, loc, quat, scale):
+    """True se la matrice basis non e' rappresentabile come T/R/S (shear).
+
+    ``decompose()`` butta via lo shear: con un padre scalato non in modo
+    uniforme il risultato non riproduce la posa. Meglio saperlo e dirlo nel
+    report che promettere fedelta' assoluta.
+    """
+    from mathutils import Matrix
+    ricostruita = Matrix.LocRotScale(loc, quat, scale)
+    return any(
+        abs(basis_mat[i][j] - ricostruita[i][j]) > 1e-5
+        for i in range(3) for j in range(3)
+    )
+
+
 def _bake_write_keys(context, arm_obj, pose_bones, per_frame, frame_start, frame_end):
-    """Fase 2: scrive i keyframe basis-equivalent sui canali degli ossi target."""
+    """Fase 2: scrive i keyframe basis-equivalent sui canali degli ossi target.
+
+    Ritorna ``(keyframe_scritti, nomi_ossa_con_shear)``.
+    """
     scene = context.scene
     inserted = 0
+    con_shear = []
     for frame in range(frame_start, frame_end + 1):
         scene.frame_set(frame)
         mats = per_frame[frame]
@@ -144,10 +166,14 @@ def _bake_write_keys(context, arm_obj, pose_bones, per_frame, frame_start, frame
                 mats[pose_bone.name],
             )
             _bake_write_channels(pose_bone, basis)
+            loc, quat, scale = basis.decompose()
+            if _bake_ha_shear(basis, loc, quat, scale):
+                if pose_bone.name not in con_shear:
+                    con_shear.append(pose_bone.name)
             for path in ("location", _bake_rotation_path(pose_bone), "scale"):
                 if pose_bone.keyframe_insert(data_path=path):
                     inserted += 1
-    return inserted
+    return inserted, con_shear
 
 
 def _bake_backup_rows(arm_obj, pose_bones):
@@ -175,6 +201,7 @@ def _bake_backup_rows(arm_obj, pose_bones):
                     getattr(con, "owner_space", ""),
                 ),
                 "stato": "muto" if con.mute else "attivo",
+                "posizione": pose_bone.constraints.find(con.name),
                 "generato": True,
                 "timestamp": stamp,
             })
@@ -189,11 +216,32 @@ def _bake_esegui(context, arm_obj, pose_bones, frame_start, frame_end, dopo):
     ``{ossa, keyframe, mutati, rimossi, backup, errore}`` (``errore`` non
     None solo se il backup della REMOVE non e' scrivibile).
     """
-    frame_orig = context.scene.frame_current
+    scene = context.scene
+    frame_orig = scene.frame_current
+    subframe_orig = scene.frame_subframe
+    inserted = 0
+    con_shear = []
+    rimossi = 0
+    mutati = 0
+    backup_path = None
+    errore = None
+    try:
+        return _bake_esegui_interno(
+            context, arm_obj, pose_bones, frame_start, frame_end, dopo,
+            frame_orig, subframe_orig,
+        )
+    finally:
+        # Lo stato della scena si ripristina SEMPRE, anche se il bake solleva.
+        scene.frame_set(frame_orig, subframe=subframe_orig)
+
+
+def _bake_esegui_interno(context, arm_obj, pose_bones, frame_start, frame_end,
+                         dopo, frame_orig, subframe_orig):
+    """Corpo di _bake_esegui: le fasi vere, con lo stato gia' salvato."""
     per_frame = _bake_collect_matrices(
         context, arm_obj, pose_bones, frame_start, frame_end
     )
-    inserted = _bake_write_keys(
+    inserted, con_shear = _bake_write_keys(
         context, arm_obj, pose_bones, per_frame, frame_start, frame_end
     )
 
@@ -226,7 +274,6 @@ def _bake_esegui(context, arm_obj, pose_bones, frame_start, frame_end, dopo):
                     pose_bone.constraints.remove(con)
                     rimossi += 1
 
-    context.scene.frame_set(frame_orig)
     return {
         "ossa": len(pose_bones),
         "keyframe": inserted,
@@ -234,6 +281,7 @@ def _bake_esegui(context, arm_obj, pose_bones, frame_start, frame_end, dopo):
         "rimossi": rimossi,
         "backup": backup_path,
         "errore": errore,
+        "shear": con_shear,
     }
 
 
@@ -244,7 +292,7 @@ class ACTD_OT_bake_generated(Operator):
     bl_label = "Bake dei generati"
     bl_description = (
         "Trasforma in keyframe i constraint generati dall'addon (registro), "
-        "sull'range frame scelto, e poi li lascia, muta o rimuove: il rig "
+        "sul range frame scelto, e poi li lascia, muta o rimuove: il rig "
         "resta identico ma esportabile in glTF/FBX"
     )
     bl_options = {'REGISTER', 'UNDO'}
@@ -262,7 +310,13 @@ class ACTD_OT_bake_generated(Operator):
 
         pose_bones = _bake_target_bones(arm_obj, settings.bake_only_selected)
         if not pose_bones:
-            msg = "Nessun constraint generato da baked: registro vuoto."
+            if settings.bake_only_selected and _bake_target_bones(arm_obj, False):
+                msg = (
+                    "Nessun osso selezionato da baked: "
+                    "deseleziona 'Solo ossa selezionate' o seleziona le ossa."
+                )
+            else:
+                msg = "Nessun constraint generato da baked: registro vuoto."
             _set_maintenance_report(settings, msg)
             self.report({'WARNING'}, _translate_report_text(msg))
             return {'CANCELLED'}
@@ -299,6 +353,12 @@ class ACTD_OT_bake_generated(Operator):
                 if dopo == 'REMOVE' else "",
             )
         )
+        if esito["shear"]:
+            msg += (
+                "\nAvviso: %d ossa con shear non rappresentabile nei canali "
+                "T/R/S (padre con scala non uniforme): la posa puo' divergere."
+                % len(esito["shear"])
+            )
         _set_maintenance_report(settings, msg)
         self.report({'INFO'}, _translate_report_text(msg))
         return {'FINISHED'}
@@ -333,8 +393,10 @@ class ACTD_OT_export_prep(Operator):
         totale_ossa = 0
         totale_key = 0
         totale_mutati = 0
-        errori_backup = 0
-        for arm in bpy.data.objects:
+        # Solo armature nel view layer corrente: oggetti esclusi o di altre
+        # scene non vengono rivalutati dal depsgraph e produrrebbero keyframe
+        # con matrici stantie (posa corrotta con report di successo).
+        for arm in context.view_layer.objects:
             if getattr(arm, "type", None) != 'ARMATURE':
                 continue
             pose_bones = _bake_target_bones(arm, False)
@@ -346,8 +408,6 @@ class ACTD_OT_export_prep(Operator):
             totale_ossa += esito["ossa"]
             totale_key += esito["keyframe"]
             totale_mutati += esito["mutati"]
-            if esito["errore"] is not None:
-                errori_backup += 1
             bracciate.append(arm.name)
 
         if not bracciate:
@@ -380,9 +440,6 @@ class ACTD_OT_export_prep(Operator):
                 frame_end, totale_mutati,
             )
         ]
-        if errori_backup:
-            righe.append("Avvisi (%d): %d armature senza backup"
-                         % (errori_backup, errori_backup))
         if manuali:
             righe.append(
                 "Constraint manuali attivi che non si esporteranno (%d): %s"
