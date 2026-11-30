@@ -1160,10 +1160,32 @@ class ACTD_OT_restore_backup(Operator):
             if pose_bone is None or con_type not in _RESTORE_TYPES:
                 saltati += 1
                 continue
-            # Gia' presente solo se coincide NOME **e** TIPO: un omonimo di
-            # tipo diverso viene ricreato (Blender gli aggiunge il suffisso).
+            # Gia' presente se coincide NOME **e** TIPO (omonimo di tipo
+            # diverso: si ricrea, Blender aggiunge il suffisso). Poi il
+            # controllo per firma, perche' dopo un primo restore Blender puo'
+            # aver rinominato (C1 -> C1.001) e il nome non basta piu'.
             esistenti = {(c.name, c.type) for c in pose_bone.constraints}
             if con_name and (con_name, con_type) in esistenti:
+                gia_presenti += 1
+                continue
+            sorgente_row = _restore_field(row, "sorgente")
+            target_row = _restore_field(row, "target_object")
+            firma_presente = False
+            for esistente in pose_bone.constraints:
+                if esistente.type != con_type:
+                    continue
+                if not _is_generated(arm, pose_bone, esistente):
+                    continue
+                if getattr(esistente, "subtarget", "") != sorgente_row:
+                    continue
+                target_esistente = getattr(esistente, "target", None)
+                nome_target = (
+                    target_esistente.name if target_esistente is not None else ""
+                )
+                if nome_target == target_row:
+                    firma_presente = True
+                    break
+            if firma_presente:
                 gia_presenti += 1
                 continue
             try:

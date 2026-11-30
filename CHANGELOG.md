@@ -53,16 +53,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Tests
 
-- New suite `test_mod_bake.py` (59 checks): keyframes on the right bones and
+- New suite `test_mod_bake.py` (61 checks): keyframes on the right bones and
   channels, visual equivalence after mute and after remove, backup JSON
   schema, KEEP/MUTE/REMOVE behaviors, selected-bones-only filter, custom
   frame range, empty registry, parent-child chain basis conversion, AXIS_ANGLE
   rotation mode, bake re-run, export prep on every armature, manual-constraint
-  warning, empty scene. New suite `test_mod_restore.py` (31 checks): full
+  warning, empty scene. New suite `test_mod_restore.py` (34 checks): full
   REMOVE -> restore cycle, duplicate restore, invalid files, invalid rows,
   muted state, spaces/influence round-trip. Adversarial hunt suites `test_hunt_bake.py` (19 checks) and
   `test_hunt_m2.py` (16 checks) are now part of the runner. Full
-  regression now 824 checks over 18 suites.
+  regression now 829 checks over 18 suites.
 
 ## [1.4.0] - 2026-11-30
 

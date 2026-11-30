@@ -398,6 +398,39 @@ except Exception:
     FAIL.append("R8 eccezione")
 
 # ---------------------------------------------------------------------------
+print("\n[R9] Idempotenza dopo rename (R2)", flush=True)
+try:
+    reset_scene()
+    src = make_armature("Src", ["DEF-arm.L"])
+    dst = make_armature("Dst", ["MCH-arm.L"])
+    activate(dst, pose=True)
+    pb = dst.pose.bones["MCH-arm.L"]
+    pre = pb.constraints.new('COPY_LOCATION')
+    pre.name = "C1"
+    path = tmp_json("actd_r9.json", {"versione": "1.5.0", "righe": [{
+        "armatura": "Dst", "osso": "MCH-arm.L", "constraint": "C1",
+        "tipo": "COPY_TRANSFORMS", "sorgente": "DEF-arm.L",
+        "target_object": "Src", "influenza": "1.0",
+        "spazi": "WORLD/WORLD", "stato": "attivo",
+    }]})
+    res1 = bpy.ops.actd.restore_backup(filepath=path)
+    tipi_dopo_primo = sorted(c.type for c in pb.constraints)
+    res2 = bpy.ops.actd.restore_backup(filepath=path)
+    tipi_dopo_secondo = sorted(c.type for c in pb.constraints)
+    check("R9 due restore FINISHED", res1 == {'FINISHED'} and res2 == {'FINISHED'},
+          (res1, res2))
+    check("R9 primo restore crea il COPY_TRANSFORMS",
+          tipi_dopo_primo == ['COPY_LOCATION', 'COPY_TRANSFORMS'], tipi_dopo_primo)
+    check("R9 secondo restore non duplica (rename C1.001)",
+          tipi_dopo_secondo == ['COPY_LOCATION', 'COPY_TRANSFORMS'],
+          tipi_dopo_secondo)
+    os.remove(path)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("R9 eccezione")
+
+# ---------------------------------------------------------------------------
 print("\n===== RIEPILOGO TEST MODULO RESTORE =====", flush=True)
 print("Passati: %d" % len(OK), flush=True)
 print("Falliti: %d" % len(FAIL), flush=True)

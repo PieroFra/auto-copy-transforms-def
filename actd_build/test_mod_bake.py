@@ -640,6 +640,48 @@ except Exception:
     FAIL.append("[16] eccezione")
 
 # ---------------------------------------------------------------------------
+print("\n[17] export_prep propaga l'avviso di shear (R1)", flush=True)
+# Il core ritorna la lista shear: il test inietta un esito con shear per
+# verificare che export_prep lo riporti (la geometria che genera shear reale
+# non si riproduce in modo affidabile in headless).
+try:
+    reset_scene()
+    bpy.context.scene.frame_start = 1
+    bpy.context.scene.frame_end = 10
+    src = make_armature("Src", [("DEF-arm.L", (0, 0, 0), (1, 0, 0), None)])
+    dst = make_armature("Dst", [("MCH-arm.L", (0, 0, 0), (1, 0, 0), None)])
+    anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
+    base_settings(src)
+    activate(dst, pose=True)
+    apply()
+    # Il nome _bake_esegui si risolve nel namespace del MODULO actd_bake:
+    # patchare il pacchetto non basta (i moduli hanno dict separati).
+    import importlib
+    modulo = importlib.import_module("auto_copy_transforms_def.actd_bake")
+    esegui_orig = modulo._bake_esegui
+
+    def esegui_finto(context, arm_obj, pose_bones, fs, fe, dopo):
+        return {
+            "ossa": len(pose_bones), "keyframe": 3, "mutati": 0,
+            "rimossi": 0, "backup": None, "errore": None,
+            "shear": [pose_bones[0].name],
+        }
+
+    modulo._bake_esegui = esegui_finto
+    try:
+        res = bpy.ops.actd.export_prep()
+    finally:
+        modulo._bake_esegui = esegui_orig
+    rep = bpy.context.scene.actd_settings.maintenance_report
+    check("17 export_prep FINISHED con esito iniettato", res == {'FINISHED'}, res)
+    check("17 avviso shear riportato anche da export_prep",
+          "shear" in rep, rep)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("[17] eccezione")
+
+# ---------------------------------------------------------------------------
 print("\n===== RIEPILOGO TEST MODULO BAKE =====", flush=True)
 print("Passati: %d" % len(OK), flush=True)
 print("Falliti: %d" % len(FAIL), flush=True)

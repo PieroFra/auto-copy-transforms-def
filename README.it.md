@@ -253,9 +253,15 @@ test_mod6.py            manutenzione ed export
 test_i18n.py            traduzioni UI italiano/inglese
 test_func1.py           verifica funzionale della copia
 test_mod7.py            backup di sostituzione e classificazione del registro
+test_mod_std.py         multi-armatura, rinomina, registro corrotto
+test_keep_mixed_types.py  KEEP con tipi misti
+test_mod_bake.py        bake per esportazione
+test_mod_restore.py     ripristino dal backup JSON
+test_hunt_bake.py       caccia avversariale: casi limite del bake
+test_hunt_m2.py         caccia avversariale: restore e export prep
 ```
 
-Esegui l'audit canonico (tutte le 12 suite, con verifica di ogni
+Esegui l'audit canonico (tutte le 18 suite, con verifica di ogni
 `test_out.txt` e controllo dei conteggi attesi per suite):
 
 ```powershell
@@ -284,7 +290,7 @@ avvia Blender direttamente, ad esempio:
   --background --factory-startup --python actd_build\test_actd.py
 ```
 
-Esito dell'audit: **824/824 controlli superati, 0 falliti** (18 suite) su Blender 5.2. Il runner
+Esito dell'audit: **829/829 controlli superati, 0 falliti** (18 suite) su Blender 5.2. Il runner
 si aspetta: `test_mod1.py` 40, `test_mod2.py` 18, `test_mod3.py` 24,
 `test_mod4.py` 43, `test_func1.py` 5, `test_actd.py` 106,
 `test_mod_types.py` 49, `test_mod_autoprefix.py` 35,

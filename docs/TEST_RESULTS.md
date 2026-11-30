@@ -23,6 +23,8 @@ suite Blender headless, con controllo dei conteggi attesi.
 | Suite | Checks | Result |
 |---|---:|---|
 | `test_mod1.py` | 47/47 | SUPERATO |
+| `test_keep_mixed_types.py` | 25/25 | SUPERATO |
+| `test_mod_std.py` | 22/22 | SUPERATO |
 | `test_mod2.py` | 18/18 | SUPERATO |
 | `test_mod3.py` | 24/24 | SUPERATO |
 | `test_mod4.py` | 43/43 | SUPERATO |
@@ -31,16 +33,15 @@ suite Blender headless, con controllo dei conteggi attesi.
 | `test_mod_types.py` | 49/49 | SUPERATO |
 | `test_mod_autoprefix.py` | 35/35 | SUPERATO |
 | `test_mod_learn.py` | 40/40 | SUPERATO |
-| `test_mod_bake.py` | 59/59 | SUPERATO |
-| `test_mod_restore.py` | 31/31 | SUPERATO |
+| `test_mod_bake.py` | 61/61 | SUPERATO |
+| `test_mod_restore.py` | 34/34 | SUPERATO |
 | `test_mod6.py` | 170/170 | SUPERATO |
 | `test_i18n.py` | 65/65 | SUPERATO |
 | `test_mod7.py` | 50/50 | SUPERATO |
-
 | `test_hunt_bake.py` | 19/19 | SUPERATO |
 | `test_hunt_m2.py` | 16/16 | SUPERATO |
 
-**Total: 824/824 passed, 0 failures.**
+**Total: 829/829 passed, 0 failures.**
 
 Nell'esecuzione corrente `test_mod1.py`–`test_mod4.py` totalizzano **132/132**.
 

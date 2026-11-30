@@ -98,6 +98,22 @@ _REPORT_PATTERNS = (
         r"T/R/S \(padre con scala non uniforme\): la posa puo' divergere\.$"),
      r"Warning: \1 bones with shear not representable in T/R/S channels "
      r"(parent with non-uniform scale): the pose may diverge."),
+    (re.compile(
+        r"^Avviso: (\d+) ossa con shear non rappresentabile nei canali "
+        r"T/R/S \(padre con scala non uniforme\): la posa puo' divergere\. "
+        r"Ossa: (.+)$"),
+     r"Warning: \1 bones with shear not representable in T/R/S channels "
+     r"(parent with non-uniform scale): the pose may diverge. Bones: \2"),
+    (re.compile(
+        r"^Nessun constraint generato nel view layer corrente: "
+        r"niente da preparare\.$"),
+     r"No generated constraints in the current view layer: nothing to "
+     r"prepare."),
+    (re.compile(
+        r"^Nessun constraint generato valido da baked: il registro "
+        r"contiene solo voci orfane \(usa 'Pulisci registro'\)\.$"),
+     r"No valid generated constraints to bake: the registry only contains "
+     r"orphan entries (use 'Clean registry')."),
     # Righe del report della preparazione all'export e del ripristino.
     (re.compile(
         r"^Preparazione all'export completata: (\d+) armature, (\d+) ossa, "
@@ -628,7 +644,7 @@ _EN_TRANSLATIONS = {
     "Ripristina da backup": "Restore from backup",
     "File di backup": "Backup file",
     "Bake di tutti i constraint generati in ogni armatura della scena "
-    "sull'range frame di scena, poi li muta tutti: il rig resta "
+    "sul range frame di scena, poi li muta tutti: il rig resta "
     "identico ma i keyframe reggono la posa per glTF/FBX. Avvisa dei "
     "constraint di copia manuali ancora attivi, che il bake non tocca": (
         "Bakes every generated constraint in every armature of the scene "

@@ -30,16 +30,16 @@ $allSuites = @(
     @{ Name = 'test_i18n.py'; Expected = 65 },
     @{ Name = 'test_mod7.py'; Expected = 50 },
     @{ Name = 'test_mod_std.py'; Expected = 22 },
-    @{ Name = 'test_mod_bake.py'; Expected = 59 },
-    @{ Name = 'test_mod_restore.py'; Expected = 31 },
+    @{ Name = 'test_mod_bake.py'; Expected = 61 },
+    @{ Name = 'test_mod_restore.py'; Expected = 34 },
     @{ Name = 'test_hunt_bake.py'; Expected = 19 },
     @{ Name = 'test_hunt_m2.py'; Expected = 16 }
 )
-# Totale atteso delle 18 suite: 824 controlli.
+# Totale atteso delle 18 suite: 829 controlli.
 $expectedTotalAll = 0
 foreach ($suite in $allSuites) { $expectedTotalAll += $suite.Expected }
-if ($expectedTotalAll -ne 824) {
-    throw "Totale atteso del full-run non valido: $expectedTotalAll (attesi 824)"
+if ($expectedTotalAll -ne 829) {
+    throw "Totale atteso del full-run non valido: $expectedTotalAll (attesi 829)"
 }
 $validateAll = -not $PSBoundParameters.ContainsKey('Suites') -or [string]::IsNullOrWhiteSpace($Suites)
 $selectedSuites = @()

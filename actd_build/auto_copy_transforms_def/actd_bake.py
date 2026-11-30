@@ -17,6 +17,7 @@ del _actd_imp, _actd_prec, _actd_nome, _actd_k, _actd_v
 # =============================================================================
 #  BAKE DEI CONSTRAINT GENERATI
 # =============================================================================
+from mathutils import Matrix  # matrici per il controllo dello shear
 # I constraint Copy Transforms non si esportano in glTF/FBX: chi porta il rig
 # in un motore deve trasformare il risultato dei constraint in keyframe.
 # Questo modulo fa il bake dei SOLI constraint generati dall'addon (fonte:
@@ -64,7 +65,11 @@ def _bake_rotation_path(pose_bone):
 
 
 def _bake_write_channels(pose_bone, basis_mat):
-    """Scompone la matrice basis nei canali locali e li assegna all'osso."""
+    """Scompone la matrice basis nei canali locali e li assegna all'osso.
+
+    Ritorna ``(loc, quat, scale)`` gia' calcolati: il controllo dello shear
+    riusa la stessa scomposizione senza rifarla.
+    """
     loc, quat, scale = basis_mat.decompose()
     pose_bone.location = loc
     pose_bone.scale = scale
@@ -82,6 +87,7 @@ def _bake_write_channels(pose_bone, basis_mat):
         pose_bone.rotation_quaternion = quat
     else:
         pose_bone.rotation_euler = quat.to_euler(mode)
+    return loc, quat, scale
 
 
 def _bake_frame_range(context, settings):
@@ -146,7 +152,6 @@ def _bake_ha_shear(basis_mat, loc, quat, scale):
     uniforme il risultato non riproduce la posa. Meglio saperlo e dirlo nel
     report che promettere fedelta' assoluta.
     """
-    from mathutils import Matrix
     ricostruita = Matrix.LocRotScale(loc, quat, scale)
     return any(
         abs(basis_mat[i][j] - ricostruita[i][j]) > 1e-5
@@ -178,8 +183,7 @@ def _bake_write_keys(context, arm_obj, pose_bones, per_frame, frame_start, frame
                 bone.matrix_local, parent_rest, parent_eval,
                 mats[pose_bone.name],
             )
-            _bake_write_channels(pose_bone, basis)
-            loc, quat, scale = basis.decompose()
+            loc, quat, scale = _bake_write_channels(pose_bone, basis)
             if _bake_ha_shear(basis, loc, quat, scale):
                 if pose_bone.name not in con_shear:
                     con_shear.append(pose_bone.name)
@@ -328,6 +332,10 @@ class ACTD_OT_bake_generated(Operator):
                     "Nessun osso selezionato da baked: "
                     "deseleziona 'Solo ossa selezionate' o seleziona le ossa."
                 )
+            elif _read_registry(arm_obj):
+                msg = ("Nessun constraint generato valido da baked: il "
+                       "registro contiene solo voci orfane (usa 'Pulisci "
+                       "registro').")
             else:
                 msg = "Nessun constraint generato da baked: registro vuoto."
             _set_maintenance_report(settings, msg)
@@ -384,7 +392,7 @@ class ACTD_OT_export_prep(Operator):
     bl_label = "Prepara all'export"
     bl_description = (
         "Bake di tutti i constraint generati in ogni armatura della scena "
-        "sull'range frame di scena, poi li muta tutti: il rig resta "
+        "sul range frame di scena, poi li muta tutti: il rig resta "
         "identico ma i keyframe reggono la posa per glTF/FBX. Avvisa dei "
         "constraint di copia manuali ancora attivi, che il bake non tocca"
     )
@@ -406,6 +414,7 @@ class ACTD_OT_export_prep(Operator):
         totale_ossa = 0
         totale_key = 0
         totale_mutati = 0
+        ossa_shear = []
         # Solo armature nel view layer corrente: oggetti esclusi o di altre
         # scene non vengono rivalutati dal depsgraph e produrrebbero keyframe
         # con matrici stantie (posa corrotta con report di successo).
@@ -421,10 +430,15 @@ class ACTD_OT_export_prep(Operator):
             totale_ossa += esito["ossa"]
             totale_key += esito["keyframe"]
             totale_mutati += esito["mutati"]
+            for nome_osso in esito.get("shear", ()):
+                voce = "%s: %s" % (arm.name, nome_osso)
+                if voce not in ossa_shear:
+                    ossa_shear.append(voce)
             bracciate.append(arm.name)
 
         if not bracciate:
-            msg = "Nessun constraint generato in scena: niente da preparare."
+            msg = ("Nessun constraint generato nel view layer corrente: "
+                   "niente da preparare.")
             _set_maintenance_report(settings, msg)
             self.report({'WARNING'}, _translate_report_text(msg))
             return {'CANCELLED'}
@@ -453,6 +467,12 @@ class ACTD_OT_export_prep(Operator):
                 frame_end, totale_mutati,
             )
         ]
+        if ossa_shear:
+            righe.append(
+                "Avviso: %d ossa con shear non rappresentabile nei canali "
+                "T/R/S (padre con scala non uniforme): la posa puo' divergere. "
+                "Ossa: %s" % (len(ossa_shear), ", ".join(ossa_shear[:6]))
+            )
         if manuali:
             righe.append(
                 "Constraint manuali attivi che non si esporteranno (%d): %s"
