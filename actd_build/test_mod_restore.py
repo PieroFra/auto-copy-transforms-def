@@ -431,6 +431,36 @@ except Exception:
     FAIL.append("R9 eccezione")
 
 # ---------------------------------------------------------------------------
+print("\n[R10] Due righe legittime con stessa firma ma influenza diversa (N3)", flush=True)
+try:
+    reset_scene()
+    src = make_armature("Src", ["DEF-arm.L"])
+    dst = make_armature("Dst", ["MCH-arm.L"])
+    activate(dst, pose=True)
+    path = tmp_json("actd_r10.json", {"versione": "1.5.0", "righe": [
+        {"armatura": "Dst", "osso": "MCH-arm.L", "constraint": "G1",
+         "tipo": "COPY_TRANSFORMS", "sorgente": "DEF-arm.L",
+         "target_object": "Src", "influenza": "1.0",
+         "spazi": "WORLD/WORLD", "stato": "attivo"},
+        {"armatura": "Dst", "osso": "MCH-arm.L", "constraint": "G2",
+         "tipo": "COPY_TRANSFORMS", "sorgente": "DEF-arm.L",
+         "target_object": "Src", "influenza": "0.5",
+         "spazi": "WORLD/WORLD", "stato": "attivo"},
+    ]})
+    res = bpy.ops.actd.restore_backup(filepath=path)
+    cons = dst.pose.bones["MCH-arm.L"].constraints
+    influenze = sorted(round(c.influence, 3) for c in cons)
+    check("R10 restore FINISHED", res == {'FINISHED'}, res)
+    check("R10 entrambi i constraint ripristinati (influenza diversa)",
+          len(cons) == 2 and influenze == [0.5, 1.0],
+          influenze)
+    os.remove(path)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("R10 eccezione")
+
+# ---------------------------------------------------------------------------
 print("\n===== RIEPILOGO TEST MODULO RESTORE =====", flush=True)
 print("Passati: %d" % len(OK), flush=True)
 print("Falliti: %d" % len(FAIL), flush=True)

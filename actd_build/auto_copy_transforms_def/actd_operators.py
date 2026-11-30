@@ -1183,6 +1183,16 @@ class ACTD_OT_restore_backup(Operator):
                 continue
             sorgente_row = _restore_field(row, "sorgente")
             target_row = _restore_field(row, "target_object")
+            spazi_row = _restore_field(row, "spazi").split("/")
+            spazi_row = (
+                spazi_row if len(spazi_row) == 2
+                else ["", ""]
+            )
+            try:
+                influenza_row = float(row.get("influenza", 1.0) or 1.0)
+            except (TypeError, ValueError):
+                influenza_row = 1.0
+            mix_row = _restore_field(row, "mix_mode")
             firma_presente = False
             for esistente in pose_bone.constraints:
                 if esistente.type != con_type:
@@ -1195,9 +1205,24 @@ class ACTD_OT_restore_backup(Operator):
                 nome_target = (
                     target_esistente.name if target_esistente is not None else ""
                 )
-                if nome_target == target_row:
-                    firma_presente = True
-                    break
+                if nome_target != target_row:
+                    continue
+                # La firma comprende anche influenza, spazi e mix: due
+                # constraint legittimi con la stessa coppia osso/target ma
+                # influenza diversa restano entrambi ripristinabili.
+                if abs(getattr(esistente, "influence", 1.0)
+                       - influenza_row) > 1e-4:
+                    continue
+                if mix_row and getattr(esistente, "mix_mode", "") != mix_row:
+                    continue
+                if spazi_row[0] and getattr(
+                        esistente, "target_space", "") != spazi_row[0]:
+                    continue
+                if spazi_row[1] and getattr(
+                        esistente, "owner_space", "") != spazi_row[1]:
+                    continue
+                firma_presente = True
+                break
             if firma_presente:
                 gia_presenti += 1
                 continue

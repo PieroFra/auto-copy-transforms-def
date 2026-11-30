@@ -48,14 +48,14 @@ ALL_SUITES = [
     ('test_mod7.py', 50),
     ('test_mod_std.py', 22),
     ('test_mod_bake.py', 61),
-    ('test_mod_restore.py', 34),
+    ('test_mod_restore.py', 36),
     ('test_hunt_bake.py', 19),
     ('test_hunt_m2.py', 16),
 ]
 
 # Totale atteso del full-run: il runner rifiuta di partire se la somma dei
 # conteggi attesi non torna (autocontrollo, come nel wrapper PowerShell).
-EXPECTED_TOTAL_ALL = 829
+EXPECTED_TOTAL_ALL = 831
 
 # Parallelo massimo, in parita' con il default -MaxParallel 8 del runner Windows.
 MAX_PARALLEL = 8

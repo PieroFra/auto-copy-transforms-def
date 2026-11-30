@@ -254,7 +254,7 @@ test_func1.py           functional copy check
 test_mod7.py            replace backups and registry classification
 test_mod_std.py         multi-armature, rename, corrupt registry
 test_keep_mixed_types.py  KEEP with mixed constraint types
-test_mod_bake.py        bake for export (47 -> 59 checks)
+test_mod_bake.py        bake for export (61 checks)
 test_mod_restore.py     restore from backup JSON
 test_hunt_bake.py       adversarial hunt: bake edge cases
 test_hunt_m2.py         adversarial hunt: restore and export prep
@@ -288,13 +288,13 @@ invoke Blender directly, for example:
   --background --factory-startup --python actd_build\test_actd.py
 ```
 
-Audit status: **829/829 checks passed, 0 failures** (18 suites) on Blender 5.2. The runner
+Audit status: **831/831 checks passed, 0 failures** (18 suites) on Blender 5.2. The runner
 expects: `test_mod1.py` 47, `test_mod2.py` 18, `test_mod3.py` 24,
 `test_mod4.py` 43, `test_func1.py` 5, `test_actd.py` 106,
 `test_mod_types.py` 49, `test_keep_mixed_types.py` 25,
 `test_mod_autoprefix.py` 35, `test_mod_learn.py` 40, `test_mod6.py` 170,
 `test_i18n.py` 65, `test_mod7.py` 50, `test_mod_std.py` 22,
-`test_mod_bake.py` 61, `test_mod_restore.py` 34, `test_hunt_bake.py` 19 and
+`test_mod_bake.py` 61, `test_mod_restore.py` 36, `test_hunt_bake.py` 19 and
 `test_hunt_m2.py` 16. The suites report `SUPERATO` (the historical
 `test_actd.py` reports `TUTTI I TEST SUPERATI`). The first four suites total
 132/132.
