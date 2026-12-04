@@ -1,6 +1,3 @@
-# MODULO actd_i18n.py — traduzioni e localizzazione IT/EN (intestazione di build, non fa parte del monolite)
-
-
 def _is_english_ui():
     """True quando la lingua dell'interfaccia Blender non e' italiano (inglese di default)."""
     try:
@@ -88,13 +85,6 @@ _REPORT_PATTERNS = (
     (re.compile(
         r"^Avviso: (\d+) ossa con shear non rappresentabile nei canali "
         r"T/R/S \(padre con scala non uniforme\): la posa puo' divergere\. "
-        r"Ossa: (.+) e altri (\d+)$"),
-     r"Warning: \1 bones with shear not representable in T/R/S channels "
-     r"(parent with non-uniform scale): the pose may diverge. "
-     r"Bones: \2 and \3 more"),
-    (re.compile(
-        r"^Avviso: (\d+) ossa con shear non rappresentabile nei canali "
-        r"T/R/S \(padre con scala non uniforme\): la posa puo' divergere\. "
         r"Ossa: (.+)$"),
      r"Warning: \1 bones with shear not representable in T/R/S channels "
      r"(parent with non-uniform scale): the pose may diverge. Bones: \2"),
@@ -124,12 +114,9 @@ _REPORT_PATTERNS = (
      r"Export prep completed: \1 armatures, \2 bones, \3 keyframes, "
      r"frame \4-\5; generated constraints muted: \6."),
     (re.compile(
-        r"^Constraint manuali attivi che non si esporteranno \((\d+)\): (.+)"
-        r" e altri$"),
-     r"Active manual constraints that will not export (\1): \2 and more"),
-    (re.compile(
-        r"^Constraint manuali attivi che non si esporteranno \((\d+)\): (.+)$"),
-     r"Active manual constraints that will not export (\1): \2"),
+        r"^Constraint manuali attivi che non si esporteranno \((\d+)\): (.+)$"
+        r"( e altri)?$"),
+     r"Active manual constraints that will not export (\1): \2\3"),
     (re.compile(r"^Backup non leggibile: (.+)$"),
      r"Backup not readable: \1"),
     (re.compile(

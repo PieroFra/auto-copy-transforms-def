@@ -1,6 +1,3 @@
-# MODULO actd_operators.py — operatori actd.* e helper di supporto (intestazione di build, non fa parte del monolite)
-
-
 # =============================================================================
 #  OPERATORI
 # =============================================================================
@@ -326,10 +323,9 @@ def _classifica_replace(arm_obj, results, selected, con_type):
     applicazione: conteggi, backup e rimozione vedono cosi' la stessa
     classificazione (fonte di verita' unica).
 
-    Un constraint e' "generato" se il suo nome compare nel registro
-    dell'armatura OPPURE tra quelli rilevati da ``_find_all_generated``, che
-    include il fallback di rinomina: e' lo stesso criterio del ciclo di
-    rimozione, cosi' nessun constraint rimosso resta fuori dal backup.
+    Un constraint e' "generato" solo se il suo nome compare nel registro
+    dell'armatura: il criterio e' quello di ``_registry_constraint_names``,
+    condiviso con ``_is_generated`` e basato sulla sola lettura del registro.
     """
     voci = []
     for res in results:
@@ -344,15 +340,13 @@ def _classifica_replace(arm_obj, results, selected, con_type):
         if pose_bone is None:
             continue
 
-        # Registro + fallback di rinomina (_is_generated via
-        # _find_all_generated); la lettura non modifica il registro.
+        # Solo le voci del registro contano come generate, con lo stesso
+        # criterio di `_is_generated`; la lettura non modifica il registro.
         marcati = _registry_constraint_names(arm_obj, pose_bone)
-        rilevati = {c.name for c in _find_all_generated(arm_obj, pose_bone)}
         for con in pose_bone.constraints:
             if con.type != con_type:
                 continue
-            voci.append((pose_bone, con,
-                         con.name in marcati or con.name in rilevati))
+            voci.append((pose_bone, con, con.name in marcati))
 
     return voci
 
@@ -518,12 +512,6 @@ class ACTD_OT_apply(Operator):
         if getattr(bpy.app, "background", False):
             return self.execute(context)
 
-        # Nessun popup con conteggi calcolati sul fallback di un pattern
-        # invalido: execute valida il pattern e annulla con errore.
-        pattern_err = _validate_pattern(settings)
-        if pattern_err:
-            return self.execute(context)
-
         results = compute_mapping(arm_obj, settings)
         selected = None
         if settings.apply_mode == 'SELECTED':
@@ -594,15 +582,6 @@ class ACTD_OT_apply(Operator):
         replace_choice = self.replace_scelta
         headless = bool(getattr(bpy.app, "background", False))
         if settings.existing_mode == 'REPLACE':
-            if replace_choice == 'CANCEL':
-                # Contratto di _replace_conferma_ok: 'CANCEL' non rimuove
-                # nulla, anche quando non ci sono constraint manuali (chiamata
-                # da script o macro).
-                self.report(
-                    {'INFO'},
-                    _translate_report_text("Sostituzione annullata: nessun constraint rimosso."),
-                )
-                return {'CANCELLED'}
             _, replace_manual = _count_replace_targets(
                 arm_obj, results, selected, con_type
             )
@@ -683,17 +662,22 @@ class ACTD_OT_apply(Operator):
                 for con in list(pose_bone.constraints):
                     if con.type != con_type:
                         continue
-                    # Un constraint e' "generato" con la stessa classificazione
-                    # di popup e backup (generati_replace): un generato
-                    # rinominato viene rimosso (ed e' nel backup), i manuali
-                    # anche omonimi restano intatti.
-                    is_generated = (pose_bone.name, con.name) in generati_replace
+                    # Un constraint e' "generato" solo se il suo nome compare nel
+                    # registro dell'armatura OPPURE tra quelli rilevati da
+                    # _find_all_generated (che include il fallback di rinomina).
+                    # I constraint manuali, anche omonimi, restano intatti.
+                    is_generated = (
+                        con.name in _registry_constraint_names(arm_obj, pose_bone)
+                        or con.name in {
+                            c.name for c in _find_all_generated(arm_obj, pose_bone)
+                        }
+                    )
                     if replace_choice == 'GENERATED_ONLY' and not is_generated:
                         # Scelta esplicita di conservare i manuali: non si crea
                         # un doppione sopra il constraint che resta.
                         keep_manual = True
                         continue
-                    _forget_generated_matching(arm_obj, pose_bone, con)
+                    _forget_generated(arm_obj, pose_bone, con.name)
                     pose_bone.constraints.remove(con)
                     replaced += 1
 
@@ -1037,11 +1021,8 @@ class ACTD_OT_convert_to_manual(Operator):
         for pose_bone in arm_obj.pose.bones:
             for con in list(pose_bone.constraints):
                 if _is_generated(arm_obj, pose_bone, con):
-                    # Contano solo le uscite reali dal registro: per un
-                    # constraint generato rinominato si rimuove la voce orfana
-                    # che lo faceva classificare come generato.
-                    if _forget_generated_matching(arm_obj, pose_bone, con):
-                        converted += 1
+                    _forget_generated(arm_obj, pose_bone, con.name)
+                    converted += 1
         _prune_registry(arm_obj)
 
         _set_maintenance_report(
@@ -1074,10 +1055,6 @@ class ACTD_OT_mute_all(Operator):
         changed = 0
         for arm in bpy.data.objects:
             if getattr(arm, "type", None) != 'ARMATURE':
-                continue
-            if arm.library is not None:
-                # Dati linked: le pose sono di competenza del file sorgente,
-                # scrivere il mute solleverebbe RuntimeError a meta' ciclo.
                 continue
             for pose_bone in arm.pose.bones:
                 for con in pose_bone.constraints:
@@ -1355,10 +1332,7 @@ class ACTD_OT_restore_backup(Operator):
                 target = (
                     bpy.data.objects.get(target_name) if target_name else None
                 )
-                # Solo un'armatura puo' essere target dei constraint generati
-                # (stesso poll di source_object): un oggetto di altro tipo che
-                # ha ereditato il nome non diventa un constraint inerte.
-                if target is not None and target.type == 'ARMATURE':
+                if target is not None:
                     con.target = target
                 subtarget = _restore_field(row, "sorgente")
                 if subtarget:

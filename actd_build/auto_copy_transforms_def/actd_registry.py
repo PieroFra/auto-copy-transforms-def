@@ -12,8 +12,6 @@ for _actd_nome in _actd_prec:
 del _actd_imp, _actd_prec, _actd_nome, _actd_k, _actd_v
 # --- fine blocco generato dalla build ---
 
-
-
 # --- Marcatura dei constraint generati -------------------------------------
 # I Constraint NON supportano le ID properties (con['x'] = y solleva
 # "id properties not supported for this type"), quindi il marcatore non puo'

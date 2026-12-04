@@ -12,8 +12,6 @@ for _actd_nome in _actd_prec:
 del _actd_imp, _actd_prec, _actd_nome, _actd_k, _actd_v
 # --- fine blocco generato dalla build ---
 
-
-
 # =============================================================================
 #  COSTANTI / ENUM
 # =============================================================================

@@ -12,8 +12,6 @@ for _actd_nome in _actd_prec:
 del _actd_imp, _actd_prec, _actd_nome, _actd_k, _actd_v
 # --- fine blocco generato dalla build ---
 
-
-
 def _is_english_ui():
     """True quando la lingua dell'interfaccia Blender non e' italiano (inglese di default)."""
     try:

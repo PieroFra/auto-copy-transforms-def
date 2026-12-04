@@ -1,6 +1,3 @@
-# MODULO actd_tokens.py — token, nomi, normalizzazione e calcolo mappatura (intestazione di build, non fa parte del monolite)
-
-
 # =============================================================================
 #  COSTANTI / ENUM
 # =============================================================================
@@ -217,14 +214,6 @@ def _build_template_regex(pattern: str, token: str):
     if parts.count('{name}') != 1 or parts.count('{side}') > 1:
         return None
 
-    # Con {side} PRIMA di {name} (prefisso di lato, es. "{side}{name}" per
-    # L_Hand) il separatore sta DOPO il side; dopo {name} (suffisso) sta
-    # PRIMA. In entrambi i casi e' obbligatorio quando il side c'e': cosi'
-    # "Shoulder"/"Lion" non perdono la lettera finale/iniziale nel name.
-    side_prefix = (
-        '{side}' in parts and parts.index('{side}') < parts.index('{name}')
-    )
-
     chunks = []
     for part in parts:
         if part == '{token}':
@@ -233,12 +222,9 @@ def _build_template_regex(pattern: str, token: str):
         elif part == '{name}':
             chunks.append('(?P<name>.+?)')
         elif part == '{side}':
-            if side_prefix:
-                chunks.append(r'(?:(?P<side>[LRlr])[._\- ])?')
-            else:
-                # Il separatore prima del side nel template è obbligatorio per evitare che
-                # (?P<name>.+?) mangi l'ultima lettera di nomi che finiscono in L/R (es. "Shoulder")
-                chunks.append(r'(?:[._\- ](?P<side>[LRlr]))?')
+            # Il separatore prima del side nel template è obbligatorio per evitare che
+            # (?P<name>.+?) mangi l'ultima lettera di nomi che finiscono in L/R (es. "Shoulder")
+            chunks.append(r'(?:[._\- ](?P<side>[LRlr]))?')
         elif part:
             chunks.append(re.escape(part))
 
@@ -852,14 +838,8 @@ def compute_mapping(arm_obj, settings):
             results.append(MappingResult(src_name, "", 'unmatched_src', "Nome base vuoto"))
             continue
 
-        # Esclude il self-matching (un osso non può copiare da se stesso).
-        # Il confronto sul nome vale solo sulla stessa armatura: con la
-        # sorgente separata (Modulo 1) due ossa omonime su rig diversi sono
-        # ossa diverse e il copy e' legittimo.
-        candidates = [
-            c for c in dst_index.get(core, [])
-            if not (src_obj is arm_obj and c[0] == src_name)
-        ]
+        # Esclude sempre il self-matching (un osso non può copiare da se stesso)
+        candidates = [c for c in dst_index.get(core, []) if c[0] != src_name]
 
         if side is not None:
             candidates = [c for c in candidates if _side_compatible(side, c[1])]

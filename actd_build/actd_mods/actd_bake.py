@@ -1,6 +1,3 @@
-# MODULO actd_bake.py — bake dei constraint generati per l'export (v1.5.0)
-
-
 # =============================================================================
 #  BAKE DEI CONSTRAINT GENERATI
 # =============================================================================
@@ -155,7 +152,7 @@ _SHEAR_SCALE_TOL = 1e-3
 _SHEAR_MAX_VOCI = 6
 
 
-def _shear_padre_non_uniforme(context, armatura, nome_osso):
+def _shear_padre_non_uniforme(armatura, nome_osso):
     """Primo padre con scala valutata non uniforme nella catena dell'osso.
 
     Risale la catena parent del pose bone e restituisce
@@ -163,15 +160,12 @@ def _shear_padre_non_uniforme(context, armatura, nome_osso):
     non uniforme, altrimenti ``None``. La scala si legge dalla matrice
     valutata dal depsgraph: con un padre pilotato da constraint il canale di
     posa resterebbe (1, 1, 1) anche se la scala effettiva non lo e'.
-    Il depsgraph e' quello del ``context`` dell'operatore, non il globale:
-    con override di contesto o finestre multiple il globale valuterebbe la
-    scena sbagliata.
     """
     pose_bone = armatura.pose.bones.get(nome_osso)
     if pose_bone is None:
         return None
     try:
-        deps = context.evaluated_depsgraph_get()
+        deps = bpy.context.evaluated_depsgraph_get()
         eval_obj = armatura.evaluated_get(deps)
     except Exception:
         eval_obj = armatura
@@ -320,7 +314,7 @@ def _bake_esegui_interno(context, arm_obj, pose_bones, frame_start, frame_end,
     # padre riflette la causa; dopo il mute tornerebbe uniforme.
     shear_dettagli = []
     for nome_osso in con_shear:
-        rilevato = _shear_padre_non_uniforme(context, arm_obj, nome_osso)
+        rilevato = _shear_padre_non_uniforme(arm_obj, nome_osso)
         if rilevato is not None:
             shear_dettagli.append({
                 "osso": nome_osso,
@@ -499,11 +493,6 @@ class ACTD_OT_export_prep(Operator):
         # con matrici stantie (posa corrotta con report di successo).
         for arm in context.view_layer.objects:
             if getattr(arm, "type", None) != 'ARMATURE':
-                continue
-            if not arm.visible_get():
-                # Nasconda (hide_viewport) o in collection esclusa: fuori dal
-                # depsgraph corrente, le matrici valutate sarebbero stantie e
-                # il bake scriverebbe keyframe con la posa corrotta.
                 continue
             pose_bones = _bake_target_bones(arm, False)
             if not pose_bones:
