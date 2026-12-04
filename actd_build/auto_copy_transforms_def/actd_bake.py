@@ -159,6 +159,69 @@ def _bake_ha_shear(basis_mat, loc, quat, scale):
     )
 
 
+# Soglia di uniformita' della scala: sotto questa differenza max-min la
+# scala e' uniforme a tutti gli effetti pratici (stessa soglia usata dalla
+# diagnostica pre-flight di diagnose_rig).
+_SHEAR_SCALE_TOL = 1e-3
+
+# Voci di dettaglio shear mostrate nei report prima della coda "e altri N".
+_SHEAR_MAX_VOCI = 6
+
+
+def _shear_padre_non_uniforme(armatura, nome_osso):
+    """Primo padre con scala valutata non uniforme nella catena dell'osso.
+
+    Risale la catena parent del pose bone e restituisce
+    ``(nome_padre, (sx, sy, sz))`` per il primo antenato con scala valutata
+    non uniforme, altrimenti ``None``. La scala si legge dalla matrice
+    valutata dal depsgraph: con un padre pilotato da constraint il canale di
+    posa resterebbe (1, 1, 1) anche se la scala effettiva non lo e'.
+    """
+    pose_bone = armatura.pose.bones.get(nome_osso)
+    if pose_bone is None:
+        return None
+    try:
+        deps = bpy.context.evaluated_depsgraph_get()
+        eval_obj = armatura.evaluated_get(deps)
+    except Exception:
+        eval_obj = armatura
+    genitore = pose_bone.parent
+    while genitore is not None:
+        eval_pb = eval_obj.pose.bones.get(genitore.name)
+        matrice = eval_pb.matrix if eval_pb is not None else genitore.matrix
+        scala = matrice.to_scale()
+        if max(scala) - min(scala) > _SHEAR_SCALE_TOL:
+            return (genitore.name, (scala.x, scala.y, scala.z))
+        genitore = genitore.parent
+    return None
+
+
+def _shear_righe_report(shear_dettagli):
+    """Righe di dettaglio shear per i report di bake_generated/export_prep.
+
+    Una riga per voce con osso, padre responsabile e scala valutata
+    (``osso (padre: nome, scala sx/sy/sz)``); oltre le prime 6 voci una coda
+    esplicita ``e altri N`` invece del taglio silenzioso. Se il padre non e'
+    determinabile (shear di altra origine) la riga lo dichiara.
+    """
+    righe = []
+    for dettaglio in shear_dettagli[:_SHEAR_MAX_VOCI]:
+        osso = dettaglio.get("osso", "")
+        padre = dettaglio.get("padre", "")
+        scala = dettaglio.get("scala")
+        if padre and scala is not None:
+            righe.append(
+                "  %s (padre: %s, scala %.2f/%.2f/%.2f)"
+                % (osso, padre, scala[0], scala[1], scala[2])
+            )
+        else:
+            righe.append("  %s (padre non determinato)" % osso)
+    eccedenza = len(shear_dettagli) - _SHEAR_MAX_VOCI
+    if eccedenza > 0:
+        righe.append("  e altri %d" % eccedenza)
+    return righe
+
+
 def _bake_write_keys(context, arm_obj, pose_bones, per_frame, frame_start, frame_end):
     """Fase 2: scrive i keyframe basis-equivalent sui canali degli ossi target.
 
@@ -230,7 +293,8 @@ def _bake_esegui(context, arm_obj, pose_bones, frame_start, frame_end, dopo):
 
     Fasi: raccolta matrici valutate -> scrittura keyframe basis -> azione
     post (KEEP / MUTE / REMOVE con backup). Ritorna un report dict:
-    ``{ossa, keyframe, mutati, rimossi, backup, errore}`` (``errore`` non
+    ``{ossa, keyframe, mutati, rimossi, backup, errore, shear,
+    shear_dettagli}`` (``errore`` non
     None solo se il backup della REMOVE non e' scrivibile).
     """
     scene = context.scene
@@ -261,6 +325,24 @@ def _bake_esegui_interno(context, arm_obj, pose_bones, frame_start, frame_end,
     inserted, con_shear = _bake_write_keys(
         context, arm_obj, pose_bones, per_frame, frame_start, frame_end
     )
+    # Dettaglio shear (M5): padre responsabile e scala, rilevati PRIMA della
+    # fase MUTE/REMOVE. Con i constraint ancora attivi la scala valutata del
+    # padre riflette la causa; dopo il mute tornerebbe uniforme.
+    shear_dettagli = []
+    for nome_osso in con_shear:
+        rilevato = _shear_padre_non_uniforme(arm_obj, nome_osso)
+        if rilevato is not None:
+            shear_dettagli.append({
+                "osso": nome_osso,
+                "padre": rilevato[0],
+                "scala": rilevato[1],
+            })
+        else:
+            shear_dettagli.append({
+                "osso": nome_osso,
+                "padre": "",
+                "scala": None,
+            })
 
     rimossi = 0
     mutati = 0
@@ -299,6 +381,7 @@ def _bake_esegui_interno(context, arm_obj, pose_bones, frame_start, frame_end,
         "backup": backup_path,
         "errore": errore,
         "shear": con_shear,
+        "shear_dettagli": shear_dettagli,
     }
 
 
@@ -380,6 +463,12 @@ class ACTD_OT_bake_generated(Operator):
                 "T/R/S (padre con scala non uniforme): la posa puo' divergere."
                 % len(esito["shear"])
             )
+            # Dettaglio azionabile (M5): osso, padre responsabile e scala,
+            # con coda 'e altri N' oltre le prime 6 voci.
+            for riga_shear in _shear_righe_report(
+                esito.get("shear_dettagli", ())
+            ):
+                msg += "\n" + riga_shear
         _set_maintenance_report(settings, msg)
         self.report({'INFO'}, _translate_report_text(msg))
         return {'FINISHED'}
@@ -430,8 +519,14 @@ class ACTD_OT_export_prep(Operator):
             totale_ossa += esito["ossa"]
             totale_key += esito["keyframe"]
             totale_mutati += esito["mutati"]
-            for nome_osso in esito.get("shear", ()):
-                voce = "%s: %s" % (arm.name, nome_osso)
+            for dettaglio in esito.get("shear_dettagli", ()):
+                voce = "%s: %s" % (arm.name, dettaglio.get("osso", ""))
+                padre = dettaglio.get("padre", "")
+                scala = dettaglio.get("scala")
+                if padre and scala is not None:
+                    voce += " (padre: %s, scala %.2f/%.2f/%.2f)" % (
+                        padre, scala[0], scala[1], scala[2],
+                    )
                 if voce not in ossa_shear:
                     ossa_shear.append(voce)
             bracciate.append(arm.name)
@@ -471,7 +566,14 @@ class ACTD_OT_export_prep(Operator):
             righe.append(
                 "Avviso: %d ossa con shear non rappresentabile nei canali "
                 "T/R/S (padre con scala non uniforme): la posa puo' divergere. "
-                "Ossa: %s" % (len(ossa_shear), ", ".join(ossa_shear[:6]))
+                "Ossa: %s" % (
+                    len(ossa_shear),
+                    # Prime 6 voci con padre e scala, poi coda esplicita
+                    # 'e altri N' (M5): niente tagli silenziosi.
+                    ", ".join(ossa_shear[:6])
+                    + (" e altri %d" % (len(ossa_shear) - 6)
+                       if len(ossa_shear) > 6 else ""),
+                )
             )
         if manuali:
             righe.append(

@@ -388,6 +388,40 @@ finally:
     bpy.context.preferences.view.language = original_language
 
 # ---------------------------------------------------------------------------
+print("\n[14] Padri con scala posa non uniforme: warning in diagnostica (M5)", flush=True)
+try:
+    reset_scene()
+    arm = make_armature("Rig14", [
+        ("Root", None), ("DEF-a", "Root"), ("MCH-a", "Root"),
+    ])
+    activate(arm, pose=True)
+    arm.pose.bones["Root"].scale = (2.0, 0.5, 1.0)
+    s = base_settings()
+    findings = addon.diagnose_rig(arm, s)
+    check("padre con scala non uniforme: warning",
+          'warning' in levels(findings)
+          and "scala posa non uniforme" in joined(findings), joined(findings))
+    check("messaggio con nome padre e scala",
+          "Root (2.00/0.50/1.00)" in joined(findings), joined(findings))
+    check("diagnostica non modifica la scena",
+          sum(len(pb.constraints) for pb in arm.pose.bones) == 0)
+
+    # Stessa gerarchia con scala UNIFORME: nessun avviso di shear.
+    reset_scene()
+    arm2 = make_armature("Rig14b", [
+        ("Root", None), ("DEF-a", "Root"), ("MCH-a", "Root"),
+    ])
+    activate(arm2, pose=True)
+    arm2.pose.bones["Root"].scale = (1.5, 1.5, 1.5)
+    s = base_settings()
+    findings2 = addon.diagnose_rig(arm2, s)
+    check("scala uniforme: nessun avviso di shear",
+          all("scala posa" not in t for _, t in findings2), joined(findings2))
+except Exception:
+    traceback.print_exc()
+    FAIL.append("ECCEZIONE: " + traceback.format_exc().strip().splitlines()[-1])
+
+# ---------------------------------------------------------------------------
 print("\n===== RIEPILOGO TEST MODULO 4 =====", flush=True)
 print("Passati: %d" % len(OK), flush=True)
 print("Falliti: %d" % len(FAIL), flush=True)

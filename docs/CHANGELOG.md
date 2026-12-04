@@ -3,6 +3,54 @@
 Tutte le modifiche rilevanti di A.C.T.D. (Auto Copy Transforms DEF) sono
 documentate in questo file. Le date si riferiscono all'anno 2026.
 
+## [1.6.0] - 2026-12-04
+
+### Aggiunto
+
+- Report shear azionabile (M5): ogni riga del report bake/export prep porta
+  l'osso con shear, il padre responsabile e la sua scala, con coda "e altri
+  N" al posto del taglio silenzioso; `diagnose_rig` aggiunge un finding di
+  livello warning per i padri con scala non uniforme, visibile in "Verifica
+  rig" prima di applicare o fare il bake.
+- Avviso di versione del backup (M7): il campo `versione` del payload JSON
+  viene letto e riportato, con avviso esplicito quando il backup viene da una
+  versione diversa dell'addon.
+- Avviso keyframe dopo REMOVE (M7): il report del restore conta le ossa da
+  ripristinare che hanno già keyframe di bake (rischio doppia posa con
+  `owner_space` LOCAL); nessuna cancellazione automatica.
+- `invoke` del restore apre il file browser nella cartella dei backup (M7).
+- Nuova suite reale `test_export_gltf.py` (M8): rig con constraint generati,
+  `actd.export_prep`, export `bpy.ops.export_scene.gltf`, reimport in scena
+  vuota e confronto delle matrici mondiali osso per osso; round-trip con
+  azione post-bake MUTE e REMOVE, delta peggiore 5.36e-07.
+- Paragrafo shear/export nei README e in `SPEC.md` (M5, M10): limite
+  intrinseco di T/R/S e di glTF/FBX, le due vie pratiche (padre a scala
+  uniforme oppure osso correttivo manuale) e cosa l'export glTF non
+  trasporta (shear, ossa senza pesi).
+
+### Corretto
+
+- Fedeltà del restore dal backup (M6): influenza 0.0 non viene più riportata
+  a 1.0, i constraint manuali salvati da REPLACE non entrano più nel registro
+  dei generati, la posizione -1 o assente non muove più il constraint e lo
+  schema del backup salva ora anche `use_offset`, `remove_target_shear` e
+  `head_tail` (lettura tollerante: i backup della 1.5.0 continuano a
+  funzionare).
+
+### Test
+
+- `test_mod_bake.py` riscritta senza mock (M4): sezione shear con scena reale
+  (padre a scala non uniforme e figlio COPY_TRANSFORMS da sorgente ruotata),
+  asserzioni su nome osso, conteggio e delta misurato dopo MUTE.
+- Regressione completa: 19 suite, 913/913 controlli superati, 0 fallimenti.
+
+### Documentazione
+
+- Riallineamento documentale (M10): `SPEC.md` allineato all'addon attivo
+  (pacchetto generato da moduli), alla 1.6.0 e alla tabella delle 19 suite;
+  `docs/DEVELOPMENT.md`, `docs/RELEASE_CHECKLIST.md` e `AGENTS.md` portati a
+  19 suite / 913 controlli e alla versione corrente 1.6.0.
+
 ## [1.5.0] - 2026-11-30
 
 ### Aggiunto

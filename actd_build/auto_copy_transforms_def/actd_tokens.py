@@ -722,6 +722,41 @@ def diagnose_rig(arm_obj, settings):
             f"(l'addon copierà il risultato finale, non il driver).",
         ))
 
+    # --- Padri con scala posa non uniforme (M5) -----------------------------
+    # La scala non uniforme di un antenato introduce shear non rappresentabile
+    # nei canali T/R/S ne' nei nodi glTF/FBX: il rischio si segnala in
+    # "Verifica rig" PRIMA di applicare o fare il bake, non dopo. Stessa
+    # soglia di uniformita' usata dal rilevatore shear del bake (1e-3).
+    padri_scala = []
+    visti_catena = set()
+    for r in valid:
+        dst_bone = dst_bones.get(r.dest)
+        if dst_bone is None:
+            continue
+        genitore = dst_bone.parent
+        while genitore is not None:
+            if genitore.name in visti_catena:
+                break
+            visti_catena.add(genitore.name)
+            pose_padre = arm_obj.pose.bones.get(genitore.name)
+            if pose_padre is not None:
+                scala = pose_padre.scale
+                if max(scala) - min(scala) > 1e-3:
+                    padri_scala.append(
+                        "%s (%.2f/%.2f/%.2f)"
+                        % (genitore.name, scala.x, scala.y, scala.z)
+                    )
+            genitore = genitore.parent
+    if padri_scala:
+        preview = ", ".join(padri_scala[:5])
+        if len(padri_scala) > 5:
+            preview += " e altri %d" % (len(padri_scala) - 5)
+        findings.append((
+            'warning',
+            f"{len(padri_scala)} ossa padre con scala posa non uniforme "
+            f"(rischio shear nel bake per l'export): {preview}.",
+        ))
+
     # Spazio consigliato
     if valid:
         if same_parent and not different_parent:

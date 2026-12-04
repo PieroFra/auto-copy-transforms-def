@@ -326,9 +326,10 @@ def _classifica_replace(arm_obj, results, selected, con_type):
     applicazione: conteggi, backup e rimozione vedono cosi' la stessa
     classificazione (fonte di verita' unica).
 
-    Un constraint e' "generato" solo se il suo nome compare nel registro
-    dell'armatura: il criterio e' quello di ``_registry_constraint_names``,
-    condiviso con ``_is_generated`` e basato sulla sola lettura del registro.
+    Un constraint e' "generato" se il suo nome compare nel registro
+    dell'armatura OPPURE tra quelli rilevati da ``_find_all_generated``, che
+    include il fallback di rinomina: e' lo stesso criterio del ciclo di
+    rimozione, cosi' nessun constraint rimosso resta fuori dal backup.
     """
     voci = []
     for res in results:
@@ -343,13 +344,15 @@ def _classifica_replace(arm_obj, results, selected, con_type):
         if pose_bone is None:
             continue
 
-        # Solo le voci del registro contano come generate, con lo stesso
-        # criterio di `_is_generated`; la lettura non modifica il registro.
+        # Registro + fallback di rinomina (_is_generated via
+        # _find_all_generated); la lettura non modifica il registro.
         marcati = _registry_constraint_names(arm_obj, pose_bone)
+        rilevati = {c.name for c in _find_all_generated(arm_obj, pose_bone)}
         for con in pose_bone.constraints:
             if con.type != con_type:
                 continue
-            voci.append((pose_bone, con, con.name in marcati))
+            voci.append((pose_bone, con,
+                         con.name in marcati or con.name in rilevati))
 
     return voci
 
@@ -415,7 +418,7 @@ def _collect_replace_targets(arm_obj, results, selected, con_type, scelta):
         if scelta == 'GENERATED_ONLY' and not generato:
             continue
         target = getattr(con, "target", None)
-        rows.append({
+        row = {
             "armatura": arm_obj.name,
             "osso": pose_bone.name,
             "constraint": con.name,
@@ -432,7 +435,15 @@ def _collect_replace_targets(arm_obj, results, selected, con_type, scelta):
             "posizione": pose_bone.constraints.find(con.name),
             "generato": generato,
             "timestamp": stamp,
-        })
+        }
+        # Schema esteso (M6): proprietà che l'addon stesso imposta
+        # all'applicazione o che l'utente puo' toccare su un constraint
+        # generato. Salvate solo se il tipo di constraint le supporta: un
+        # campo assente dal backup vale il default al restore.
+        for campo in ("use_offset", "remove_target_shear", "head_tail"):
+            if hasattr(con, campo):
+                row[campo] = getattr(con, campo)
+        rows.append(row)
     return rows
 
 
@@ -507,6 +518,12 @@ class ACTD_OT_apply(Operator):
         if getattr(bpy.app, "background", False):
             return self.execute(context)
 
+        # Nessun popup con conteggi calcolati sul fallback di un pattern
+        # invalido: execute valida il pattern e annulla con errore.
+        pattern_err = _validate_pattern(settings)
+        if pattern_err:
+            return self.execute(context)
+
         results = compute_mapping(arm_obj, settings)
         selected = None
         if settings.apply_mode == 'SELECTED':
@@ -577,6 +594,15 @@ class ACTD_OT_apply(Operator):
         replace_choice = self.replace_scelta
         headless = bool(getattr(bpy.app, "background", False))
         if settings.existing_mode == 'REPLACE':
+            if replace_choice == 'CANCEL':
+                # Contratto di _replace_conferma_ok: 'CANCEL' non rimuove
+                # nulla, anche quando non ci sono constraint manuali (chiamata
+                # da script o macro).
+                self.report(
+                    {'INFO'},
+                    _translate_report_text("Sostituzione annullata: nessun constraint rimosso."),
+                )
+                return {'CANCELLED'}
             _, replace_manual = _count_replace_targets(
                 arm_obj, results, selected, con_type
             )
@@ -657,22 +683,17 @@ class ACTD_OT_apply(Operator):
                 for con in list(pose_bone.constraints):
                     if con.type != con_type:
                         continue
-                    # Un constraint e' "generato" solo se il suo nome compare nel
-                    # registro dell'armatura OPPURE tra quelli rilevati da
-                    # _find_all_generated (che include il fallback di rinomina).
-                    # I constraint manuali, anche omonimi, restano intatti.
-                    is_generated = (
-                        con.name in _registry_constraint_names(arm_obj, pose_bone)
-                        or con.name in {
-                            c.name for c in _find_all_generated(arm_obj, pose_bone)
-                        }
-                    )
+                    # Un constraint e' "generato" con la stessa classificazione
+                    # di popup e backup (generati_replace): un generato
+                    # rinominato viene rimosso (ed e' nel backup), i manuali
+                    # anche omonimi restano intatti.
+                    is_generated = (pose_bone.name, con.name) in generati_replace
                     if replace_choice == 'GENERATED_ONLY' and not is_generated:
                         # Scelta esplicita di conservare i manuali: non si crea
                         # un doppione sopra il constraint che resta.
                         keep_manual = True
                         continue
-                    _forget_generated(arm_obj, pose_bone, con.name)
+                    _forget_generated_matching(arm_obj, pose_bone, con)
                     pose_bone.constraints.remove(con)
                     replaced += 1
 
@@ -1016,8 +1037,11 @@ class ACTD_OT_convert_to_manual(Operator):
         for pose_bone in arm_obj.pose.bones:
             for con in list(pose_bone.constraints):
                 if _is_generated(arm_obj, pose_bone, con):
-                    _forget_generated(arm_obj, pose_bone, con.name)
-                    converted += 1
+                    # Contano solo le uscite reali dal registro: per un
+                    # constraint generato rinominato si rimuove la voce orfana
+                    # che lo faceva classificare come generato.
+                    if _forget_generated_matching(arm_obj, pose_bone, con):
+                        converted += 1
         _prune_registry(arm_obj)
 
         _set_maintenance_report(
@@ -1050,6 +1074,10 @@ class ACTD_OT_mute_all(Operator):
         changed = 0
         for arm in bpy.data.objects:
             if getattr(arm, "type", None) != 'ARMATURE':
+                continue
+            if arm.library is not None:
+                # Dati linked: le pose sono di competenza del file sorgente,
+                # scrivere il mute solleverebbe RuntimeError a meta' ciclo.
                 continue
             for pose_bone in arm.pose.bones:
                 for con in pose_bone.constraints:
@@ -1085,6 +1113,88 @@ def _restore_field(row, key):
         return ""
 
 
+def _restore_influenza(row):
+    """Influenza dalla riga di backup: 0.0 e' un valore legittimo.
+
+    Solo un campo assente o illeggibile vale il default 1.0: il vecchio
+    ``or 1.0`` trasformava anche uno zero esplicito in 1.0, riaccendendo un
+    constraint salvato deliberatamente spento.
+    """
+    val = row.get("influenza")
+    if val is None:
+        return 1.0
+    try:
+        return float(val)
+    except (TypeError, ValueError):
+        return 1.0
+
+
+def _fcurves_armatura(arm_obj):
+    """Fcurve dell'azione dell'armatura, compatibile con le azioni slotted.
+
+    Dalle 4.4 in poi i canali di posa vivono nei channelbag per slot dentro
+    layers/strips: il percorso diretto ``azione.fcurves`` resta solo come
+    fallback per azioni legacy. Restituisce una lista (eventualmente vuota),
+    mai None, cosi' il chiamante non gestisce il caso speciale.
+    """
+    ad = getattr(arm_obj, "animation_data", None)
+    azione = getattr(ad, "action", None) if ad is not None else None
+    if azione is None:
+        return []
+    fcurves = []
+    try:
+        for layer in azione.layers:
+            for strip in layer.strips:
+                bags = getattr(strip, "channelbags", None)
+                if bags is None:
+                    continue
+                for bag in bags:
+                    fcurves.extend(bag.fcurves)
+    except AttributeError:
+        # Azione legacy senza layers/strips: si usa il percorso diretto.
+        fcurves = []
+    if not fcurves:
+        try:
+            fcurves.extend(azione.fcurves)
+        except AttributeError:
+            pass
+    return fcurves
+
+
+def _ossa_con_keyframe(arm_obj, nomi_ossa):
+    """Quante delle ossa indicate hanno fcurve di posa nell'armatura.
+
+    Confronta il prefisso ``pose.bones["nome"]`` dei data path delle fcurve
+    con l'insieme dei nomi passati: il conteggio e' per osso, non per curva.
+    """
+    nomi = set(nomi_ossa)
+    if not nomi:
+        return 0
+    prefisso = 'pose.bones["'
+    trovate = set()
+    for fcurve in _fcurves_armatura(arm_obj):
+        percorso = getattr(fcurve, "data_path", "")
+        if not percorso.startswith(prefisso):
+            continue
+        nome = percorso[len(prefisso):].split('"]', 1)[0]
+        if nome in nomi:
+            trovate.add(nome)
+    return len(trovate)
+
+
+def _invoke_backup_path(filepath):
+    """Percorso iniziale del file browser del restore.
+
+    Senza percorso l'utente atterra nella cartella dei backup
+    (``_replace_backup_dir``) invece che nell'ultima cartella usata: e' li'
+    che il bake REPLACE scrive i JSON. Il separatore finale fa aprire il
+    browser dentro la cartella, non su di essa.
+    """
+    if filepath:
+        return filepath
+    return os.path.join(_replace_backup_dir(), "")
+
+
 class ACTD_OT_restore_backup(Operator):
     """Ricrea i constraint rimossi da un file di backup JSON dell'addon."""
 
@@ -1110,6 +1220,9 @@ class ACTD_OT_restore_backup(Operator):
     )
 
     def invoke(self, context, event):
+        # M7: senza percorso preimpostato il browser parte dalla cartella
+        # dei backup (_replace_backup_dir), non dall'ultima cartella usata.
+        self.filepath = _invoke_backup_path(self.filepath)
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
 
@@ -1139,9 +1252,29 @@ class ACTD_OT_restore_backup(Operator):
             self.report({'ERROR'}, _translate_report_text(msg))
             return {'CANCELLED'}
 
+        # M7 (Feature 1): versione dello schema del backup. Un backup scritto
+        # da una versione diversa dell'addon, o senza il campo 'versione',
+        # resta ripristinabile, ma l'utente deve saperlo prima di fidarsi.
+        versione_backup = (
+            payload.get("versione") if isinstance(payload, dict) else None
+        )
+        versione_corrente = _versione_addon()
+        avviso_versione = ""
+        if not versione_backup or str(versione_backup) != versione_corrente:
+            avviso_versione = (
+                "Avviso: backup della versione %s dell'addon, la corrente e' "
+                "%s: lo schema potrebbe essere diverso." % (
+                    str(versione_backup) if versione_backup else "sconosciuta",
+                    versione_corrente,
+                )
+            )
+
         ripristinati = 0
         gia_presenti = 0
         saltati = 0
+        # M7 (Feature 2): ossa ripristinate per armatura, per contare dopo il
+        # ciclo quante hanno gia' keyframe di bake nell'action.
+        ossa_per_armatura = {}
         for row in rows:
             if not isinstance(row, dict):
                 saltati += 1
@@ -1175,10 +1308,7 @@ class ACTD_OT_restore_backup(Operator):
                 spazi_row if len(spazi_row) == 2
                 else ["", ""]
             )
-            try:
-                influenza_row = float(row.get("influenza", 1.0) or 1.0)
-            except (TypeError, ValueError):
-                influenza_row = 1.0
+            influenza_row = _restore_influenza(row)
             mix_row = _restore_field(row, "mix_mode")
             firma_presente = False
             for esistente in pose_bone.constraints:
@@ -1225,7 +1355,10 @@ class ACTD_OT_restore_backup(Operator):
                 target = (
                     bpy.data.objects.get(target_name) if target_name else None
                 )
-                if target is not None:
+                # Solo un'armatura puo' essere target dei constraint generati
+                # (stesso poll di source_object): un oggetto di altro tipo che
+                # ha ereditato il nome non diventa un constraint inerte.
+                if target is not None and target.type == 'ARMATURE':
                     con.target = target
                 subtarget = _restore_field(row, "sorgente")
                 if subtarget:
@@ -1234,7 +1367,7 @@ class ACTD_OT_restore_backup(Operator):
                     except (TypeError, RuntimeError):
                         pass
                 try:
-                    con.influence = float(row.get("influenza", 1.0) or 1.0)
+                    con.influence = _restore_influenza(row)
                 except (TypeError, ValueError):
                     pass
                 spazi = _restore_field(row, "spazi").split("/")
@@ -1253,23 +1386,43 @@ class ACTD_OT_restore_backup(Operator):
                         con.mix_mode = mix
                     except (AttributeError, TypeError, ValueError):
                         pass
+                # Schema esteso (M6): campi ripristinati solo se presenti
+                # nella riga e supportati dal constraint ricreato. Un campo
+                # assente vale il default del constraint nuovo: i backup
+                # della 1.5.0, che non li scrivono, restano validi.
+                for campo in ("use_offset", "remove_target_shear", "head_tail"):
+                    if campo not in row or not hasattr(con, campo):
+                        continue
+                    try:
+                        setattr(con, campo, row[campo])
+                    except (AttributeError, TypeError, ValueError):
+                        pass
                 con.mute = _restore_field(row, "stato") == "muto"
                 # Posizione nello stack: il backup la registra, il ripristino
                 # la rimette (altrimenti il constraint finisce in fondo e la
-                # posa cambia quando convive con altri constraint).
+                # posa cambia quando convive con altri constraint). Solo una
+                # posizione intera >= 0 muove il constraint: -1 o assente
+                # significa "posizione non nota", non in cima allo stack.
                 try:
                     posizione = int(row.get("posizione"))
                 except (TypeError, ValueError):
                     posizione = None
-                if posizione is not None:
+                if posizione is not None and posizione >= 0:
                     corrente = pose_bone.constraints.find(con.name)
-                    massimo = len(pose_bone.constraints) - 1
-                    if (corrente != -1 and massimo >= 0
-                            and corrente != min(posizione, massimo)):
-                        pose_bone.constraints.move(
-                            corrente, min(posizione, massimo)
-                        )
-                _mark_generated(arm, pose_bone, con, target, subtarget)
+                    if (corrente != -1 and corrente != posizione
+                            and posizione < len(pose_bone.constraints)):
+                        pose_bone.constraints.move(corrente, posizione)
+                # Il campo 'generato' decide se il constraint ricreato torna
+                # nel registro: i manuali salvati da REPLACE "Rimuovi tutto"
+                # devono restare manuali, altrimenti il primo "Rimuovi
+                # generati" li cancellerebbe come se li avesse creati
+                # l'addon. Assente = True (retrocompatibile con la 1.5.0,
+                # quando il backup conteneva solo constraint generati).
+                generato_row = row.get("generato")
+                if generato_row is None:
+                    generato_row = True
+                if generato_row:
+                    _mark_generated(arm, pose_bone, con, target, subtarget)
             except Exception:
                 # Nessuno stato parziale: se la riga non si completa, il
                 # constraint appena creato viene rimosso.
@@ -1279,6 +1432,7 @@ class ACTD_OT_restore_backup(Operator):
                     pass
                 saltati += 1
                 continue
+            ossa_per_armatura.setdefault(arm, set()).add(pose_bone.name)
             ripristinati += 1
 
         msg = (
@@ -1287,8 +1441,31 @@ class ACTD_OT_restore_backup(Operator):
                 ripristinati, gia_presenti, saltati,
             )
         )
+
+        # M7 (Feature 2): ossa ripristinate con keyframe di bake residui.
+        # Dopo un REMOVE i keyframe restano nell'action: con owner_space
+        # LOCAL la posa del constraint ricreato si somma ai canali animati.
+        # Solo avviso, nessuna cancellazione automatica dei keyframe.
+        avvisi = []
+        if avviso_versione:
+            avvisi.append(avviso_versione)
+        for arm, ossa in ossa_per_armatura.items():
+            n_keyframe = _ossa_con_keyframe(arm, ossa)
+            if n_keyframe:
+                avvisi.append(
+                    "Avviso: %d ossa ripristinate hanno gia' keyframe "
+                    "nell'action (bake precedente): con owner_space LOCAL "
+                    "la posa si somma ai canali animati." % n_keyframe
+                )
+        if avvisi:
+            msg = msg + "\n" + "\n".join(avvisi)
+
         _set_maintenance_report(settings, msg)
         self.report({'INFO'}, _translate_report_text(msg))
+        # Gli avvisi escono anche come WARNING espliciti nel header di
+        # Blender: il report INFO resta leggibile, l'avviso non si perde.
+        for avviso in avvisi:
+            self.report({'WARNING'}, _translate_report_text(avviso))
         return {'FINISHED'}
 
 

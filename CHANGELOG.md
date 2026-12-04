@@ -8,6 +8,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Repository:** <https://github.com/PieroFra/auto-copy-transforms-def>
 - **License:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html)
 
+## [1.6.0] - 2026-12-04
+
+### Added
+
+- **Actionable shear report**: every row of the bake/export-prep report now
+  carries the bone with shear, the parent responsible and its scale, with an
+  "and N more" tail instead of a silent cut; `diagnose_rig` adds a warning
+  finding for parents with non-uniform scale, visible in "Verify rig" before
+  applying or baking.
+- **Backup schema version**: the `version` field of the backup payload is now
+  read and reported, with an explicit warning when the backup comes from a
+  different version of the add-on.
+- **Keyframe warning on restore**: the restore report counts the bones to
+  restore that already carry bake keyframes (pose-doubling risk with
+  `owner_space` LOCAL); nothing is deleted automatically.
+- The restore file browser opens in the backup folder.
+- **Faithful restore**: the backup schema now also stores `use_offset`,
+  `remove_target_shear` and `head_tail` (tolerant read: 1.5.0 backups keep
+  working).
+- **Real glTF export suite** `test_export_gltf.py`: rig with generated
+  constraints, `actd.export_prep`, `bpy.ops.export_scene.gltf`, re-import in
+  an empty scene and world-matrix comparison bone by bone; round-trip with
+  post-bake MUTE and REMOVE, worst-case delta 5.36e-07.
+- README/SPEC shear-and-export note: the T/R/S and glTF/FBX intrinsic limit,
+  the two practical ways out (uniform-scale parent or manual corrective bone)
+  and what a glTF export does not carry (shear, bones without weights).
+
+### Fixed
+
+- Restore fidelity: influence 0.0 no longer comes back as 1.0, manual
+  constraints saved by REPLACE stay manual instead of entering the generated
+  registry, position -1 (or missing) no longer moves the constraint, and
+  `use_offset`/`remove_target_shear`/`head_tail` round-trip.
+
+### Tests
+
+- `test_mod_bake.py` rewritten without mocks: real shear scene (non-uniform
+  parent scale, COPY_TRANSFORMS child from a rotated source), assertions on
+  bone name, count and measured delta after MUTE.
+- Full regression: 19 suites, 913/913 checks passed, 0 failures.
+- Documentation realignment: `SPEC.md` aligned to the active add-on (generated
+  package), version 1.6.0 and the 19-suite table; `docs/DEVELOPMENT.md`,
+  `docs/RELEASE_CHECKLIST.md` and `AGENTS.md` moved to 19 suites / 913 checks.
+
 ## [1.5.0] - 2026-11-30
 
 ### Added

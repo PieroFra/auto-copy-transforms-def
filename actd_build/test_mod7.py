@@ -513,11 +513,15 @@ try:
     payload = load_backup(path_8)
     righe = payload.get("righe", [])
     riga = next((r for r in righe if r.get("constraint") == "MANUALE_H"), {})
-    # Schema 1.5.0: la posizione nello stack serve al ripristino (D5).
+    # Schema 1.5.0 + estensione M6: la posizione nello stack serve al
+    # ripristino (D5); remove_target_shear e head_tail sono salvati se il
+    # tipo li supporta, use_offset solo sui tipi che lo hanno (qui un
+    # COPY_TRANSFORMS non ce l'ha).
     schema_riga = {
         "armatura", "osso", "constraint", "tipo", "sorgente",
         "target_object", "influenza", "mix_mode", "spazi", "stato",
         "posizione", "generato", "timestamp",
+        "remove_target_shear", "head_tail",
     }
 
     check("backup creato con le tre righe attese",
@@ -529,7 +533,7 @@ try:
     check("versione del backup uguale a bl_info",
           payload.get("versione") == versione_attesa,
           (payload.get("versione"), versione_attesa))
-    check("la riga ha esattamente i 13 campi dello schema",
+    check("la riga ha esattamente i 15 campi dello schema",
           bool(riga) and set(riga.keys()) == schema_riga,
           sorted(riga.keys()))
     check("campi descrittivi della riga",

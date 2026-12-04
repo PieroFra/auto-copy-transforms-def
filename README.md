@@ -5,7 +5,7 @@
 [![Release](https://img.shields.io/github/v/release/PieroFra/auto-copy-transforms-def)](https://github.com/PieroFra/auto-copy-transforms-def/releases/latest)
 [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Blender](https://img.shields.io/badge/Blender-4.2%2B-blue)](https://www.blender.org/)
-[![Version](https://img.shields.io/badge/version-1.5.0-green.svg)](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.5.0)
+[![Version](https://img.shields.io/badge/version-1.6.0-green.svg)](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.0)
 [![Blender Extensions](https://img.shields.io/badge/Blender_Extensions-auto--copy--transforms--def-orange?logo=blender)](https://extensions.blender.org/add-ons/auto-copy-transforms-def/)
 [![Downloads](https://img.shields.io/github/downloads/PieroFra/auto-copy-transforms-def/total?label=downloads)](https://github.com/PieroFra/auto-copy-transforms-def/releases)
 
@@ -16,12 +16,14 @@ few clicks and save hours of repetitive rigging work.
 Map source bones (`MCH_`) to destination bones (`DEF_`, `ORG_`, ...) and build
 the constraint stack in a few clicks.
 
-[Download v1.5.0](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.5.0) · [Issues](https://github.com/PieroFra/auto-copy-transforms-def/issues)
+[Download v1.6.0](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.0) · [Issues](https://github.com/PieroFra/auto-copy-transforms-def/issues)
 
-**New in 1.5.0 — bake for export.** Copy Transforms constraints do not
-export to glTF/FBX: one click bakes the constraints the add-on generated into
-visual keyframes, then keeps, mutes or removes them. Restore any removed
-constraint from the automatic JSON backup.
+**New in 1.6.0 — export proven for real.** A new suite exports a rigged
+character with baked constraints to glTF and re-imports it, verifying the pose
+bone by bone (round-trip MUTE/REMOVE, worst-case delta 5.36e-07). Restoring
+from a backup JSON is now faithful to the constraint that was saved, the
+shear report names the parent bone at fault, and the docs state plainly what
+a glTF/FBX export cannot carry.
 
 ![Info popup](docs/info-popup-en.png)
 
@@ -49,8 +51,8 @@ Everything is published on the [release page](https://github.com/PieroFra/auto-c
 
 | File | What it is | Use it when |
 |---|---|---|
-| `auto_copy_transforms_def-1.5.0.zip` | Blender Extension package | **Recommended**: install it as an extension (**Edit → Preferences → Get Extensions → Install from Disk...**) |
-| `Auto_Copy_Transforms_DEF_1.5.0.rar` | Complete package | You want everything in one archive: the extension ZIP, the legacy classic add-on package (`legacy/auto_copy_transforms_def/`), the documentation (`README.txt`, `README.it.txt`, `LEGGIMI.txt`) and the license (`LICENSE.txt`) |
+| `auto_copy_transforms_def-1.6.0.zip` | Blender Extension package | **Recommended**: install it as an extension (**Edit → Preferences → Get Extensions → Install from Disk...**) |
+| `Auto_Copy_Transforms_DEF_1.6.0.rar` | Complete package | You want everything in one archive: the extension ZIP, the legacy classic add-on package (`legacy/auto_copy_transforms_def/`), the documentation (`README.txt`, `README.it.txt`, `LEGGIMI.txt`) and the license (`LICENSE.txt`) |
 | `SHA256.txt` | Integrity check | Verify the download before installing: compare the SHA256 of the ZIP/RAR with the hashes listed in the file |
 | `legacy/auto_copy_transforms_def/` (inside the RAR) | Classic add-on package | Manual use only, only if you do not use the ZIP: copy the folder into Blender's `scripts/addons` directory and restart Blender |
 
@@ -80,13 +82,33 @@ Everything is published on the [release page](https://github.com/PieroFra/auto-c
 
 The installable add-on is a Python package generated from modular sources; it has no external dependencies.
 
+### Shear and export: what glTF/FBX can carry
+
+Shear (the skew that a parent bone with non-uniform scale introduces) cannot
+be represented in Blender's Location/Rotation/Scale channels nor in a glTF/FBX
+node: there is no channel to write it into. Baking turns into keyframes what
+the channels can carry and reports the bones left behind, naming the parent
+at fault and its scale.
+
+Two practical ways out of the limit:
+
+- **Parent with uniform scale**: remove the cause of the shear by making the
+  parent bone's scale uniform (for example, move the non-uniform scale to a
+  separate level of the rig).
+- **Manual corrective bone**: add an intermediate bone with a fixed inverse
+  transform, outside the generated constraints.
+
+A glTF export also does not carry: shear (per the limit above) and bones with
+no assigned weights, which some exporters drop or weld. The pose verified by
+the 1.6.0 glTF round-trip holds for deform bones with weights.
+
 ---
 
 ## Installation
 
 ### Blender 4.2+ / 5.x — Extension (recommended)
 
-1. Download `auto_copy_transforms_def-1.5.0.zip`.
+1. Download `auto_copy_transforms_def-1.6.0.zip`.
 2. Open **Edit → Preferences → Get Extensions**.
 3. Click the arrow in the top-right corner and choose **Install from Disk...**
 4. Select the ZIP and enable **Auto Copy Transforms DEF**.
@@ -254,13 +276,14 @@ test_func1.py           functional copy check
 test_mod7.py            replace backups and registry classification
 test_mod_std.py         multi-armature, rename, corrupt registry
 test_keep_mixed_types.py  KEEP with mixed constraint types
-test_mod_bake.py        bake for export (61 checks)
-test_mod_restore.py     restore from backup JSON
+test_mod_bake.py        bake for export (80 checks)
+test_export_gltf.py     real glTF export round-trip (23 checks)
+test_mod_restore.py     restore from backup JSON (72 checks)
 test_hunt_bake.py       adversarial hunt: bake edge cases
 test_hunt_m2.py         adversarial hunt: restore and export prep
 ```
 
-Run the canonical audit (all 18 suites, with each `test_out.txt`
+Run the canonical audit (all 19 suites, with each `test_out.txt`
 checked and the expected per-suite counts enforced):
 
 ```powershell
@@ -288,16 +311,17 @@ invoke Blender directly, for example:
   --background --factory-startup --python actd_build\test_actd.py
 ```
 
-Audit status: **831/831 checks passed, 0 failures** (18 suites) on Blender 5.2. The runner
+Audit status: **913/913 checks passed, 0 failures** (19 suites) on Blender 5.2. The runner
 expects: `test_mod1.py` 47, `test_mod2.py` 18, `test_mod3.py` 24,
-`test_mod4.py` 43, `test_func1.py` 5, `test_actd.py` 106,
+`test_mod4.py` 47, `test_func1.py` 5, `test_actd.py` 106,
 `test_mod_types.py` 49, `test_keep_mixed_types.py` 25,
 `test_mod_autoprefix.py` 35, `test_mod_learn.py` 40, `test_mod6.py` 170,
 `test_i18n.py` 65, `test_mod7.py` 50, `test_mod_std.py` 22,
-`test_mod_bake.py` 61, `test_mod_restore.py` 36, `test_hunt_bake.py` 19 and
+`test_mod_bake.py` 80, `test_export_gltf.py` 23, `test_mod_restore.py` 72,
+`test_hunt_bake.py` 19 and
 `test_hunt_m2.py` 16. The suites report `SUPERATO` (the historical
 `test_actd.py` reports `TUTTI I TEST SUPERATI`). The first four suites total
-132/132.
+136/136.
 
 ![Test results](docs/test-results.png)
 
@@ -315,7 +339,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File packaging\build_extension.ps1
 ```
 
-It creates `dist/auto_copy_transforms_def-1.5.0.zip` and runs Blender's
+It creates `dist/auto_copy_transforms_def-1.6.0.zip` and runs Blender's
 extension validator. Pass `-Blender <path>` to use a different Blender
 executable. To assemble the ZIP, RAR and SHA256 sidecars locally, run:
 

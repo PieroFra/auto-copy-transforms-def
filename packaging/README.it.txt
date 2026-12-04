@@ -1,4 +1,4 @@
-AUTO COPY TRANSFORMS DEF v1.5.0
+AUTO COPY TRANSFORMS DEF v1.6.0
 ===============================
 
 Creatore: Pierfrancesco Diodato
@@ -30,6 +30,15 @@ FUNZIONI PRINCIPALI
   actd_replace_backup_*.json, con nome, tipo, target, influenza, spazi,
   stato muto e posizione nello stack, rimettendoli nel registro dei
   generati.
+- Ripristino fedele (1.6.0): il backup salva anche use_offset,
+  remove_target_shear e head_tail; influenza 0.0 resta 0.0 e i constraint
+  manuali restano manuali.
+- Export provato sul file vero (1.6.0): il round-trip glTF (export e
+  reimport) e' verificato osso per osso da una suite di regressione, delta
+  peggiore 5.36e-07.
+- Nota shear (1.6.0): lo shear non e' rappresentabile nei canali T/R/S ne'
+  in glTF/FBX; il report indica il padre responsabile e la sua scala. Un
+  export glTF non trasporta lo shear ne' le ossa senza pesi.
 - Pulsante "Informazioni / README" nella sidebar con autore e licenza.
 
 
@@ -38,7 +47,7 @@ INSTALLAZIONE COME ESTENSIONE (Blender 4.2+ / 5.x)
 1. Apri Blender.
 2. Edit > Preferences > Get Extensions.
 3. Freccia in alto a destra > "Install from Disk...".
-4. Seleziona il file auto_copy_transforms_def-1.5.0.zip.
+4. Seleziona il file auto_copy_transforms_def-1.6.0.zip.
 5. Attiva "Auto Copy Transforms DEF".
 6. Nella 3D View premi N e cerca la scheda "Auto Copy Transforms".
 

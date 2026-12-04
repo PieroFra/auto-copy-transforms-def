@@ -83,6 +83,30 @@ def _forget_generated(owner, pose_bone, con_name):
     _write_registry(owner, reg)
 
 
+def _forget_generated_matching(owner, pose_bone, con):
+    """Dimentica il constraint anche quando il registro conserva il vecchio nome.
+
+    Caso del constraint generato poi rinominato a mano: il registro contiene
+    la voce orfana col nome originale. La voce viene rimossa se il constraint
+    e' registrato col nome attuale, oppure se l'abbinamento orfano e' univoco
+    (stesso criterio del fallback di ``_is_generated``). Ritorna True se una
+    voce e' stata effettivamente rimossa dal registro.
+    """
+    reg = _read_registry(owner)
+    bones = reg.get(pose_bone.name)
+    if isinstance(bones, dict) and con.name in bones:
+        _forget_generated(owner, pose_bone, con.name)
+        return True
+    old_name = _orphan_entry_match(bones, pose_bone, con)
+    if old_name is None:
+        return False
+    bones.pop(old_name, None)
+    if not bones:
+        reg.pop(pose_bone.name, None)
+    _write_registry(owner, reg)
+    return True
+
+
 def _registry_constraint_names(owner, pose_bone):
     """Nomi dei constraint registrati per l'osso (sola lettura).
 
@@ -100,33 +124,57 @@ def _registry_constraint_names(owner, pose_bone):
     return frozenset(bones.keys())
 
 
+def _orphan_entry_match(bones, pose_bone, con):
+    """Voce orfana che giustifica il fallback di rinomina per ``con``.
+
+    Cerca nel registro una voce il cui nome non esiste piu' tra i constraint
+    dell'osso (constraint rinominato a mano) che coincida con ``con`` per
+    subtarget, target e tipo. L'abbinamento vale solo se univoco: se anche un
+    altro constraint non registrato (omonimo manuale) coinciderebbe con la
+    stessa voce, nessuno dei due viene considerato generato. Ritorna il nome
+    della voce orfana, altrimenti ``None``.
+    """
+    if not isinstance(bones, dict) or not bones:
+        return None
+    presenti = {c.name for c in pose_bone.constraints}
+    candidati = [c for c in pose_bone.constraints if c.name not in bones]
+    for old_name, entry in bones.items():
+        if old_name in presenti or not isinstance(entry, dict):
+            continue
+        match = []
+        for cand in candidati:
+            tipo = entry.get("type")
+            if tipo and tipo != cand.type:
+                continue
+            target_obj = getattr(cand, "target", None)
+            target_name = target_obj.name if target_obj is not None else ""
+            if entry.get("bone") != getattr(cand, "subtarget", ""):
+                continue
+            if entry.get("obj") and entry.get("obj") != target_name:
+                continue
+            match.append(cand)
+        if len(match) == 1 and match[0] is con:
+            return old_name
+    return None
+
+
 def _is_generated(owner, pose_bone, con):
     """True se il constraint e' stato creato dall'addon.
 
     Criterio principale: nome del constraint presente nel registro (lo stesso
     della classificazione REPLACE). In piu' si accetta il caso della rinomina
-    manuale: una voce registrata vale come fallback solo se il suo nome non
-    esiste piu' tra i constraint dell'osso (altrimenti sarebbe un omonimo
-    manuale) e se target/subtarget coincidono. La lettura non scrive mai nel
-    registro: l'allineamento spetta a ``_mark_generated``.
+    manuale tramite ``_orphan_entry_match``: la voce orfana vale come fallback
+    solo se il suo nome non esiste piu' tra i constraint dell'osso (altrimenti
+    sarebbe un omonimo manuale) e se l'abbinamento per subtarget/target/tipo e'
+    univoco. La lettura non scrive mai nel registro: l'allineamento spetta a
+    ``_mark_generated``.
     """
     bones = _read_registry(owner).get(pose_bone.name)
     if not isinstance(bones, dict) or not bones:
         return False
     if con.name in bones:
         return True
-    presenti = {c.name for c in pose_bone.constraints}
-    target_obj = getattr(con, "target", None)
-    target_name = target_obj.name if target_obj is not None else ""
-    for old_name, entry in bones.items():
-        if old_name in presenti or not isinstance(entry, dict):
-            continue
-        if entry.get("bone") != getattr(con, "subtarget", ""):
-            continue
-        if entry.get("obj") and entry.get("obj") != target_name:
-            continue
-        return True
-    return False
+    return _orphan_entry_match(bones, pose_bone, con) is not None
 
 
 def _constraint_subtarget_valid(con):

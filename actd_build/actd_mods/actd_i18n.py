@@ -88,9 +88,24 @@ _REPORT_PATTERNS = (
     (re.compile(
         r"^Avviso: (\d+) ossa con shear non rappresentabile nei canali "
         r"T/R/S \(padre con scala non uniforme\): la posa puo' divergere\. "
+        r"Ossa: (.+) e altri (\d+)$"),
+     r"Warning: \1 bones with shear not representable in T/R/S channels "
+     r"(parent with non-uniform scale): the pose may diverge. "
+     r"Bones: \2 and \3 more"),
+    (re.compile(
+        r"^Avviso: (\d+) ossa con shear non rappresentabile nei canali "
+        r"T/R/S \(padre con scala non uniforme\): la posa puo' divergere\. "
         r"Ossa: (.+)$"),
      r"Warning: \1 bones with shear not representable in T/R/S channels "
      r"(parent with non-uniform scale): the pose may diverge. Bones: \2"),
+    # Dettaglio shear azionabile (M5): righe di bake_generated ed export_prep
+    # con osso, padre responsabile e scala valutata, piu' la coda 'e altri N'.
+    (re.compile(
+        r"^  (.+) \(padre: (.+), scala ([0-9.]+)/([0-9.]+)/([0-9.]+)\)$"),
+     r"  \1 (parent: \2, scale \3/\4/\5)"),
+    (re.compile(r"^  (.+) \(padre non determinato\)$"),
+     r"  \1 (parent not determined)"),
+    (re.compile(r"^  e altri (\d+)$"), r"  and \1 more"),
     (re.compile(
         r"^Nessun constraint generato nel view layer corrente: "
         r"niente da preparare\.$"),
@@ -109,9 +124,12 @@ _REPORT_PATTERNS = (
      r"Export prep completed: \1 armatures, \2 bones, \3 keyframes, "
      r"frame \4-\5; generated constraints muted: \6."),
     (re.compile(
-        r"^Constraint manuali attivi che non si esporteranno \((\d+)\): (.+)$"
-        r"( e altri)?$"),
-     r"Active manual constraints that will not export (\1): \2\3"),
+        r"^Constraint manuali attivi che non si esporteranno \((\d+)\): (.+)"
+        r" e altri$"),
+     r"Active manual constraints that will not export (\1): \2 and more"),
+    (re.compile(
+        r"^Constraint manuali attivi che non si esporteranno \((\d+)\): (.+)$"),
+     r"Active manual constraints that will not export (\1): \2"),
     (re.compile(r"^Backup non leggibile: (.+)$"),
      r"Backup not readable: \1"),
     (re.compile(
@@ -120,6 +138,19 @@ _REPORT_PATTERNS = (
         r"\(armatura\/osso\/tipo non validi\).$"),
      r"Restore completed: \1 constraints recreated; \2 already present; "
      r"\3 skipped (invalid armature/bone/type)."),
+    # Avvisi del restore (M7): versione dello schema e keyframe di bake.
+    (re.compile(
+        r"^Avviso: backup della versione (.+) dell'addon, la corrente e' "
+        r"(.+): lo schema potrebbe essere diverso\.$"),
+     r"Warning: backup from add-on version \1, the current one is \2: "
+     r"the schema may be different."),
+    (re.compile(
+        r"^Avviso: (\d+) ossa ripristinate hanno gia' keyframe "
+        r"nell'action \(bake precedente\): con owner_space LOCAL "
+        r"la posa si somma ai canali animati\.$"),
+     r"Warning: \1 restored bones already have keyframes in the action "
+     r"(previous bake): with LOCAL owner_space the pose adds up to the "
+     r"animated channels."),
     (re.compile(r"^Avvisi \((\d+)\):$"), r"Warnings (\1):"),
     (re.compile(r"^Errori \((\d+)\):$"), r"Errors (\1):"),
     (re.compile(r"^Righe esportate: (\d+)$"), r"Rows exported: \1"),
@@ -394,6 +425,11 @@ _DIAGNOSTIC_PATTERNS = (
         r"risultato finale, non il driver\)\.$"),
      r"\1 source bones are driven (the add-on copies the final result, not "
      r"the driver)."),
+    (re.compile(
+        r"^(\d+) ossa padre con scala posa non uniforme "
+        r"\(rischio shear nel bake per l'export\): (.+)$"),
+     r"\1 parent bones with non-uniform pose scale (shear risk on bake): "
+     r"\2"),
     (re.compile(r"^Spazio consigliato: (.+) \((.+)\)\. Attuale: (.+)\.$"),
      _translate_suggested_space),
 )

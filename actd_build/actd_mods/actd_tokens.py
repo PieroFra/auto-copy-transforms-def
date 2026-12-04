@@ -217,6 +217,14 @@ def _build_template_regex(pattern: str, token: str):
     if parts.count('{name}') != 1 or parts.count('{side}') > 1:
         return None
 
+    # Con {side} PRIMA di {name} (prefisso di lato, es. "{side}{name}" per
+    # L_Hand) il separatore sta DOPO il side; dopo {name} (suffisso) sta
+    # PRIMA. In entrambi i casi e' obbligatorio quando il side c'e': cosi'
+    # "Shoulder"/"Lion" non perdono la lettera finale/iniziale nel name.
+    side_prefix = (
+        '{side}' in parts and parts.index('{side}') < parts.index('{name}')
+    )
+
     chunks = []
     for part in parts:
         if part == '{token}':
@@ -225,9 +233,12 @@ def _build_template_regex(pattern: str, token: str):
         elif part == '{name}':
             chunks.append('(?P<name>.+?)')
         elif part == '{side}':
-            # Il separatore prima del side nel template è obbligatorio per evitare che
-            # (?P<name>.+?) mangi l'ultima lettera di nomi che finiscono in L/R (es. "Shoulder")
-            chunks.append(r'(?:[._\- ](?P<side>[LRlr]))?')
+            if side_prefix:
+                chunks.append(r'(?:(?P<side>[LRlr])[._\- ])?')
+            else:
+                # Il separatore prima del side nel template è obbligatorio per evitare che
+                # (?P<name>.+?) mangi l'ultima lettera di nomi che finiscono in L/R (es. "Shoulder")
+                chunks.append(r'(?:[._\- ](?P<side>[LRlr]))?')
         elif part:
             chunks.append(re.escape(part))
 
@@ -709,6 +720,41 @@ def diagnose_rig(arm_obj, settings):
             f"(l'addon copierà il risultato finale, non il driver).",
         ))
 
+    # --- Padri con scala posa non uniforme (M5) -----------------------------
+    # La scala non uniforme di un antenato introduce shear non rappresentabile
+    # nei canali T/R/S ne' nei nodi glTF/FBX: il rischio si segnala in
+    # "Verifica rig" PRIMA di applicare o fare il bake, non dopo. Stessa
+    # soglia di uniformita' usata dal rilevatore shear del bake (1e-3).
+    padri_scala = []
+    visti_catena = set()
+    for r in valid:
+        dst_bone = dst_bones.get(r.dest)
+        if dst_bone is None:
+            continue
+        genitore = dst_bone.parent
+        while genitore is not None:
+            if genitore.name in visti_catena:
+                break
+            visti_catena.add(genitore.name)
+            pose_padre = arm_obj.pose.bones.get(genitore.name)
+            if pose_padre is not None:
+                scala = pose_padre.scale
+                if max(scala) - min(scala) > 1e-3:
+                    padri_scala.append(
+                        "%s (%.2f/%.2f/%.2f)"
+                        % (genitore.name, scala.x, scala.y, scala.z)
+                    )
+            genitore = genitore.parent
+    if padri_scala:
+        preview = ", ".join(padri_scala[:5])
+        if len(padri_scala) > 5:
+            preview += " e altri %d" % (len(padri_scala) - 5)
+        findings.append((
+            'warning',
+            f"{len(padri_scala)} ossa padre con scala posa non uniforme "
+            f"(rischio shear nel bake per l'export): {preview}.",
+        ))
+
     # Spazio consigliato
     if valid:
         if same_parent and not different_parent:
@@ -806,8 +852,14 @@ def compute_mapping(arm_obj, settings):
             results.append(MappingResult(src_name, "", 'unmatched_src', "Nome base vuoto"))
             continue
 
-        # Esclude sempre il self-matching (un osso non può copiare da se stesso)
-        candidates = [c for c in dst_index.get(core, []) if c[0] != src_name]
+        # Esclude il self-matching (un osso non può copiare da se stesso).
+        # Il confronto sul nome vale solo sulla stessa armatura: con la
+        # sorgente separata (Modulo 1) due ossa omonime su rig diversi sono
+        # ossa diverse e il copy e' legittimo.
+        candidates = [
+            c for c in dst_index.get(core, [])
+            if not (src_obj is arm_obj and c[0] == src_name)
+        ]
 
         if side is not None:
             candidates = [c for c in candidates if _side_compatible(side, c[1])]

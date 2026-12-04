@@ -640,46 +640,147 @@ except Exception:
     FAIL.append("[16] eccezione")
 
 # ---------------------------------------------------------------------------
-print("\n[17] export_prep propaga l'avviso di shear (R1)", flush=True)
-# Il core ritorna la lista shear: il test inietta un esito con shear per
-# verificare che export_prep lo riporti (la geometria che genera shear reale
-# non si riproduce in modo affidabile in headless).
+print("\n[17] Shear reale nel bake: padre scalato + figlio su sorgente ruotata (R1/M4)", flush=True)
+# Scena reale, NESSUN mock: il padre MCH-spine copia (COPY_TRANSFORMS generato)
+# la posa del padre sorgente con scala non uniforme (2.0, 0.5, 1.0) e rotazione
+# Z 30 gradi; il figlio MCH-arm.L ha il constraint GENERATO ritargettato su una
+# sorgente SEPARATA ruotata (45 gradi). La matrice basis del figlio non e'
+# piu' rappresentabile come T/R/S: _bake_ha_shear deve restituire True DURANTE
+# _bake_esegui reale (lista "shear" dell'esito ritornato) e export_prep deve
+# riportare il nome dell'osso nel report. Soglie dichiarate (sonda
+# _esperimenti/probe_shear_bake.py, deterministica su piu' run): il padre
+# senza shear si riproduce entro 1e-4 (misurato 2.4e-07); il figlio con shear
+# diverge perche' la scomposizione T/R/S butta via lo shear (misurato 1.3783,
+# limite dichiarato dello shear, non un errore del bake): soglia 1.5.
 try:
+    import math
     reset_scene()
     bpy.context.scene.frame_start = 1
     bpy.context.scene.frame_end = 10
-    src = make_armature("Src", [("DEF-arm.L", (0, 0, 0), (1, 0, 0), None)])
-    dst = make_armature("Dst", [("MCH-arm.L", (0, 0, 0), (1, 0, 0), None)])
-    anima_sorgente(src, "DEF-arm.L", [1, 5, 10])
+    src = make_armature("Src", [("DEF-spine", (0, 0, 0), (0, 0, 1), None), ("DEF-arm.L", (0, 0, 1), (1, 0, 1), "DEF-spine")])
+    # Sorgente separata per il figlio: stesso nome osso, ruotata.
+    src2 = make_armature("Src2", [("DEF-arm.L", (0, 0, 1), (1, 0, 1), None)])
+    dst = make_armature("Dst", [("MCH-spine", (0, 0, 0), (0, 0, 1), None), ("MCH-arm.L", (0, 0, 1), (1, 0, 1), "MCH-spine")])
+    # Padre sorgente: rotazione Z 30 gradi + scala non uniforme (posa statica).
+    pb_spine = src.pose.bones["DEF-spine"]
+    pb_spine.rotation_mode = 'XYZ'
+    pb_spine.rotation_euler = (0.0, 0.0, math.radians(30.0))
+    pb_spine.scale = (2.0, 0.5, 1.0)
+    # Sorgente ruotata del figlio: 45 gradi base, animata in modo deterministico.
+    pb_rot = src2.pose.bones["DEF-arm.L"]
+    pb_rot.rotation_mode = 'XYZ'
+    for i, f in enumerate((1, 5, 10)):
+        pb_rot.rotation_euler = (0.0, 0.0, math.radians(45.0 + 20.0 * i))
+        pb_rot.keyframe_insert("rotation_euler", frame=f)
     base_settings(src)
     activate(dst, pose=True)
-    apply()
-    # Il nome _bake_esegui si risolve nel namespace del MODULO actd_bake:
-    # patchare il pacchetto non basta (i moduli hanno dict separati).
-    import importlib
-    modulo = importlib.import_module("auto_copy_transforms_def.actd_bake")
-    esegui_orig = modulo._bake_esegui
-
-    def esegui_finto(context, arm_obj, pose_bones, fs, fe, dopo):
-        return {
-            "ossa": len(pose_bones), "keyframe": 3, "mutati": 0,
-            "rimossi": 0, "backup": None, "errore": None,
-            "shear": [pose_bones[0].name],
-        }
-
-    modulo._bake_esegui = esegui_finto
-    try:
-        res = bpy.ops.actd.export_prep()
-    finally:
-        modulo._bake_esegui = esegui_orig
+    check("17 apply FINISHED", apply() == {'FINISHED'})
+    # Ritarget del constraint GENERATO del figlio sulla sorgente ruotata: il
+    # constraint resta reale e nel registro, cambia solo il target.
+    con_figlio = dst.pose.bones["MCH-arm.L"].constraints[0]
+    con_figlio.target = src2
+    check("17 constraint figlio su sorgente ruotata",
+          con_figlio.type == 'COPY_TRANSFORMS' and con_figlio.target is src2)
+    ref = reference(dst, ["MCH-spine", "MCH-arm.L"], [1, 5, 10])
+    esito = addon._bake_esegui(
+        bpy.context, dst, addon._bake_target_bones(dst, False), 1, 10, 'KEEP'
+    )
+    check("17 shear rilevato su MCH-arm.L da _bake_esegui reale",
+          esito["shear"] == ["MCH-arm.L"], esito.get("shear"))
+    check("17 conteggio ossa baked", esito["ossa"] == 2, esito.get("ossa"))
+    check("17 conteggio keyframe (2 ossa x 10 frame x 3 canali)",
+          esito["keyframe"] == 60, esito.get("keyframe"))
+    res = bpy.ops.actd.export_prep()
     rep = bpy.context.scene.actd_settings.maintenance_report
-    check("17 export_prep FINISHED con esito iniettato", res == {'FINISHED'}, res)
-    check("17 avviso shear riportato anche da export_prep",
-          "shear" in rep, rep)
+    check("17 export_prep FINISHED", res == {'FINISHED'}, res)
+    check("17 report: 1 armature, 2 ossa, 60 keyframe",
+          "1 armature, 2 ossa, 60 keyframe" in rep, rep)
+    check("17 avviso shear nel report", "1 ossa con shear" in rep, rep)
+    check("17 nome osso con shear nel report", "Dst: MCH-arm.L" in rep, rep)
+    SOGLIA_PADRE = 1e-4
+    SOGLIA_SHEAR = 1.5  # delta misurato in sonda: 1.3783
+    d_padre = max(delta_mat(matrice_eval(dst, "MCH-spine", f), ref[("MCH-spine", f)])
+                  for f in (1, 5, 10))
+    d_figlio = max(delta_mat(matrice_eval(dst, "MCH-arm.L", f), ref[("MCH-arm.L", f)])
+                   for f in (1, 5, 10))
+    check("17 padre senza shear invariato dopo MUTE (delta<1e-4)",
+          d_padre < SOGLIA_PADRE, d_padre)
+    check("17 figlio con shear: delta dopo MUTE entro soglia dichiarata",
+          d_figlio < SOGLIA_SHEAR, d_figlio)
 except Exception:
     import traceback
     traceback.print_exc()
     FAIL.append("[17] eccezione")
+
+# ---------------------------------------------------------------------------
+print("\n[18] Report shear azionabile: osso, padre, scala e coda 'e altri N' (M5)", flush=True)
+# Scena reale: padre con scala valutata non uniforme (constraint generato che
+# copia una posa scalata) e 7 figli con constraint generato ritargettato su
+# una sorgente ruotata, come nella [17]: il basis dei figli non e' T/R/S e il
+# report deve dire QUALE osso, QUALE padre e con QUALE scala, con coda
+# esplicita 'e altri N' oltre le prime 6 voci.
+try:
+    import math
+    reset_scene()
+    bpy.context.scene.frame_start = 1
+    bpy.context.scene.frame_end = 2
+    defs_src = [("DEF-spine", (0, 0, 0), (0, 0, 1), None)]
+    defs_dst = [("MCH-spine", (0, 0, 0), (0, 0, 1), None)]
+    for i in range(7):
+        defs_src.append(("DEF-d%d" % i, (0, 0, 1), (0, 1, 1), "DEF-spine"))
+        defs_dst.append(("MCH-d%d" % i, (0, 0, 1), (0, 1, 1), "MCH-spine"))
+    src = make_armature("Src", defs_src)
+    dst = make_armature("Dst", defs_dst)
+    # Sorgente separata ruotata per i figli: genera shear come nella [17].
+    src2 = make_armature("Src2", [("DEF-ruotata", (0, 0, 1), (1, 0, 1), None)])
+    pb_rot = src2.pose.bones["DEF-ruotata"]
+    pb_rot.rotation_mode = 'XYZ'
+    pb_rot.rotation_euler = (0.0, 0.0, math.radians(45.0))
+    # Padre sorgente: rotazione Z 30 gradi + scala non uniforme (statica).
+    pb_spine = src.pose.bones["DEF-spine"]
+    pb_spine.rotation_mode = 'XYZ'
+    pb_spine.rotation_euler = (0.0, 0.0, math.radians(30.0))
+    pb_spine.scale = (2.0, 0.5, 1.0)
+    base_settings(src)
+    activate(dst, pose=True)
+    check("18 apply FINISHED", apply() == {'FINISHED'})
+    # Ritarget dei constraint GENERATI dei 7 figli sulla sorgente ruotata.
+    for i in range(7):
+        con = dst.pose.bones["MCH-d%d" % i].constraints[0]
+        con.target = src2
+        con.subtarget = "DEF-ruotata"
+    s = settings()
+    s.bake_after = 'KEEP'
+    res = bpy.ops.actd.bake_generated()
+    rep = bpy.context.scene.actd_settings.maintenance_report
+    check("18 bake KEEP FINISHED", res == {'FINISHED'}, res)
+    check("18 avviso conta 7 ossa con shear", "7 ossa con shear" in rep, rep)
+    check("18 riga di dettaglio con osso, padre e scala",
+          "MCH-d0 (padre: MCH-spine, scala 2.00/0.50/1.00)" in rep, rep)
+    check("18 prime 6 voci poi coda 'e altri 1'",
+          rep.count("(padre: MCH-spine") == 6 and "e altri 1" in rep, rep)
+    # Helper diretto: il primo padre con scala valutata non uniforme della
+    # catena (constraint ancora attivi dopo il bake KEEP).
+    rilevato = addon._shear_padre_non_uniforme(dst, "MCH-d3")
+    check("18 helper: padre responsabile e scala valutata",
+          rilevato is not None and rilevato[0] == "MCH-spine"
+          and all(abs(a - b) < 1e-4 for a, b in zip(rilevato[1], (2.0, 0.5, 1.0))),
+          rilevato)
+    check("18 helper: radice senza padri -> None",
+          addon._shear_padre_non_uniforme(dst, "MCH-spine") is None,
+          addon._shear_padre_non_uniforme(dst, "MCH-spine"))
+    # export_prep: voci con armatura, osso, padre e scala + coda dopo la sesta.
+    res = bpy.ops.actd.export_prep()
+    rep2 = bpy.context.scene.actd_settings.maintenance_report
+    check("18 export_prep FINISHED", res == {'FINISHED'}, res)
+    check("18 export_prep: voce con armatura, osso, padre e scala",
+          "Dst: MCH-d0 (padre: MCH-spine, scala 2.00/0.50/1.00)" in rep2, rep2)
+    check("18 export_prep: prime 6 voci poi coda 'e altri 1'",
+          rep2.count("(padre: MCH-spine") == 6 and "e altri 1" in rep2, rep2)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("[18] eccezione")
 
 # ---------------------------------------------------------------------------
 print("\n===== RIEPILOGO TEST MODULO BAKE =====", flush=True)

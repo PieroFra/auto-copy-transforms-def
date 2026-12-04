@@ -1,7 +1,7 @@
 # Test results
 
 Environment: **Blender 5.2 LTS**, headless mode. Results recorded by the latest
-regression run after the visual-review fixes (all 18 suites rerun).
+regression run of the 1.6.0 cycle (all 19 suites rerun).
 
 Command used for every suite:
 
@@ -10,7 +10,7 @@ Command used for every suite:
   --background --factory-startup --python actd_build\<test>.py
 ```
 
-Runner canonico (tutte le 12 suite **in parallelo, 8 istanze di Blender**,
+Runner canonico (tutte le 19 suite **in parallelo, 8 istanze di Blender**,
 conteggi attesi verificati):
 
 ```powershell
@@ -27,23 +27,24 @@ suite Blender headless, con controllo dei conteggi attesi.
 | `test_mod_std.py` | 22/22 | SUPERATO |
 | `test_mod2.py` | 18/18 | SUPERATO |
 | `test_mod3.py` | 24/24 | SUPERATO |
-| `test_mod4.py` | 43/43 | SUPERATO |
+| `test_mod4.py` | 47/47 | SUPERATO |
 | `test_func1.py` | 5/5 | SUPERATO |
 | `test_actd.py` | 106/106 | TUTTI I TEST SUPERATI |
 | `test_mod_types.py` | 49/49 | SUPERATO |
 | `test_mod_autoprefix.py` | 35/35 | SUPERATO |
 | `test_mod_learn.py` | 40/40 | SUPERATO |
-| `test_mod_bake.py` | 61/61 | SUPERATO |
-| `test_mod_restore.py` | 36/36 | SUPERATO |
+| `test_mod_bake.py` | 80/80 | SUPERATO |
+| `test_export_gltf.py` | 23/23 | SUPERATO |
+| `test_mod_restore.py` | 72/72 | SUPERATO |
 | `test_mod6.py` | 170/170 | SUPERATO |
 | `test_i18n.py` | 65/65 | SUPERATO |
 | `test_mod7.py` | 50/50 | SUPERATO |
 | `test_hunt_bake.py` | 19/19 | SUPERATO |
 | `test_hunt_m2.py` | 16/16 | SUPERATO |
 
-**Total: 831/831 passed, 0 failures.**
+**Total: 913/913 passed, 0 failures.**
 
-Nell'esecuzione corrente `test_mod1.py`–`test_mod4.py` totalizzano **132/132**.
+Nell'esecuzione corrente `test_mod1.py`–`test_mod4.py` totalizzano **136/136**.
 
 Esito delle suite: `SUPERATO`; la suite storica `test_actd.py` riporta
 `TUTTI I TEST SUPERATI`.
