@@ -34,6 +34,14 @@ from mathutils import Matrix  # matrici per il controllo dello shear
 # posa visuale ANCHE dopo che il constraint e' stato mutato o rimosso.
 
 
+def _safe_inverted(mat):
+    """Inversa della matrice con fallback sicuro su matrici singolari."""
+    try:
+        return mat.inverted()
+    except ValueError:
+        return mat.inverted_safe()
+
+
 def _bake_basis_matrix(bone_rest, parent_rest, parent_eval, eval_mat):
     """Converte la matrice visuale in matrice basis-equivalent (locale).
 
@@ -42,9 +50,9 @@ def _bake_basis_matrix(bone_rest, parent_rest, parent_eval, eval_mat):
     ``eval_mat`` le matrici valutate nello stesso frame.
     """
     if parent_rest is None or parent_eval is None:
-        return bone_rest.inverted() @ eval_mat
-    rest_rel = parent_rest.inverted() @ bone_rest
-    return rest_rel.inverted() @ (parent_eval.inverted() @ eval_mat)
+        return _safe_inverted(bone_rest) @ eval_mat
+    rest_rel = _safe_inverted(parent_rest) @ bone_rest
+    return _safe_inverted(rest_rel) @ (_safe_inverted(parent_eval) @ eval_mat)
 
 
 def _bake_rotation_path(pose_bone):
@@ -121,8 +129,12 @@ def _bake_collect_matrices(context, arm_obj, pose_bones, frame_start, frame_end)
     scene = context.scene
     parent_names = set()
     for pose_bone in pose_bones:
-        if pose_bone.parent is not None:
-            parent_names.add(pose_bone.parent.name)
+        anc = pose_bone.parent
+        while anc is not None:
+            if anc.name in parent_names:
+                break
+            parent_names.add(anc.name)
+            anc = anc.parent
 
     per_frame = {}
     for frame in range(frame_start, frame_end + 1):
@@ -166,30 +178,41 @@ _SHEAR_SCALE_TOL = 1e-3
 _SHEAR_MAX_VOCI = 6
 
 
-def _shear_padre_non_uniforme(armatura, nome_osso):
+def _shear_padre_non_uniforme(armatura, nome_osso, per_frame=None):
     """Primo padre con scala valutata non uniforme nella catena dell'osso.
 
     Risale la catena parent del pose bone e restituisce
     ``(nome_padre, (sx, sy, sz))`` per il primo antenato con scala valutata
-    non uniforme, altrimenti ``None``. La scala si legge dalla matrice
-    valutata dal depsgraph: con un padre pilotato da constraint il canale di
-    posa resterebbe (1, 1, 1) anche se la scala effettiva non lo e'.
+    non uniforme, altrimenti ``None``. Se ``per_frame`` e' fornito controlla
+    tutti i frame gia' raccolti (evita di mancare scale non uniformi presenti
+    solo su frame intermedi); altrimenti legge la matrice valutata corrente.
     """
     pose_bone = armatura.pose.bones.get(nome_osso)
     if pose_bone is None:
         return None
-    try:
-        deps = bpy.context.evaluated_depsgraph_get()
-        eval_obj = armatura.evaluated_get(deps)
-    except Exception:
-        eval_obj = armatura
+    eval_obj = None
+    if per_frame is None:
+        try:
+            deps = bpy.context.evaluated_depsgraph_get()
+            eval_obj = armatura.evaluated_get(deps)
+        except Exception:
+            eval_obj = armatura
     genitore = pose_bone.parent
     while genitore is not None:
-        eval_pb = eval_obj.pose.bones.get(genitore.name)
-        matrice = eval_pb.matrix if eval_pb is not None else genitore.matrix
-        scala = matrice.to_scale()
-        if max(scala) - min(scala) > _SHEAR_SCALE_TOL:
-            return (genitore.name, (scala.x, scala.y, scala.z))
+        if per_frame:
+            for frame in sorted(per_frame):
+                matrice = per_frame[frame].get(genitore.name)
+                if matrice is None:
+                    continue
+                scala = matrice.to_scale()
+                if max(scala) - min(scala) > _SHEAR_SCALE_TOL:
+                    return (genitore.name, (scala.x, scala.y, scala.z))
+        else:
+            eval_pb = eval_obj.pose.bones.get(genitore.name)
+            matrice = eval_pb.matrix if eval_pb is not None else genitore.matrix
+            scala = matrice.to_scale()
+            if max(scala) - min(scala) > _SHEAR_SCALE_TOL:
+                return (genitore.name, (scala.x, scala.y, scala.z))
         genitore = genitore.parent
     return None
 
@@ -328,7 +351,7 @@ def _bake_esegui_interno(context, arm_obj, pose_bones, frame_start, frame_end,
     # padre riflette la causa; dopo il mute tornerebbe uniforme.
     shear_dettagli = []
     for nome_osso in con_shear:
-        rilevato = _shear_padre_non_uniforme(arm_obj, nome_osso)
+        rilevato = _shear_padre_non_uniforme(arm_obj, nome_osso, per_frame)
         if rilevato is not None:
             shear_dettagli.append({
                 "osso": nome_osso,
@@ -496,6 +519,11 @@ class ACTD_OT_export_prep(Operator):
         scene = context.scene
         frame_start = int(scene.frame_start)
         frame_end = int(scene.frame_end)
+        if frame_end < frame_start:
+            msg = "Range frame non valido: fine prima dell'inizio."
+            _set_maintenance_report(settings, msg)
+            self.report({'ERROR'}, _translate_report_text(msg))
+            return {'CANCELLED'}
 
         bracciate = []
         totale_ossa = 0
@@ -527,7 +555,7 @@ class ACTD_OT_export_prep(Operator):
                     )
                 if voce not in ossa_shear:
                     ossa_shear.append(voce)
-            bracciate.append(arm.name)
+            bracciate.append(arm)
 
         if not bracciate:
             msg = ("Nessun constraint generato nel view layer corrente: "
@@ -539,8 +567,7 @@ class ACTD_OT_export_prep(Operator):
         # Avviso sui constraint di copia MANUALI ancora attivi: il bake non
         # li tocca e l'export glTF/FBX non li valuta.
         manuali = []
-        for arm_name in bracciate:
-            arm = bpy.data.objects.get(arm_name)
+        for arm in bracciate:
             for pose_bone in arm.pose.bones:
                 for con in pose_bone.constraints:
                     if con.type in ('COPY_TRANSFORMS', 'COPY_LOCATION',
@@ -549,7 +576,7 @@ class ACTD_OT_export_prep(Operator):
                                 and not con.mute):
                             manuali.append(
                                 "%s: %s su %s" % (
-                                    arm_name, con.type, pose_bone.name
+                                    arm.name, con.type, pose_bone.name
                                 )
                             )
 

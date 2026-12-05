@@ -666,12 +666,13 @@ def diagnose_rig(arm_obj, settings):
         else:
             different_parent += 1
 
-        if _bone_has_driver(arm_obj.pose.bones[r.dest], arm_obj):
+        dst_pb = arm_obj.pose.bones.get(r.dest)
+        if dst_pb is not None and _bone_has_driver(dst_pb, arm_obj):
             driven_dst.append(r.dest)
-        if src_obj is not arm_obj and _bone_has_driver(
-            src_obj.pose.bones[r.source], src_obj
-        ):
-            driven_src.append(r.source)
+        if src_obj is not arm_obj:
+            src_pb = src_obj.pose.bones.get(r.source)
+            if src_pb is not None and _bone_has_driver(src_pb, src_obj):
+                driven_src.append(r.source)
 
     if missing_src:
         findings.append((
@@ -713,6 +714,11 @@ def diagnose_rig(arm_obj, settings):
     # soglia di uniformita' usata dal rilevatore shear del bake (1e-3).
     padri_scala = []
     visti_catena = set()
+    try:
+        deps = bpy.context.evaluated_depsgraph_get()
+        eval_arm = arm_obj.evaluated_get(deps)
+    except Exception:
+        eval_arm = arm_obj
     for r in valid:
         dst_bone = dst_bones.get(r.dest)
         if dst_bone is None:
@@ -723,13 +729,18 @@ def diagnose_rig(arm_obj, settings):
                 break
             visti_catena.add(genitore.name)
             pose_padre = arm_obj.pose.bones.get(genitore.name)
-            if pose_padre is not None:
+            eval_padre = eval_arm.pose.bones.get(genitore.name) if eval_arm is not None else None
+            if eval_padre is not None:
+                scala = eval_padre.matrix.to_scale()
+            elif pose_padre is not None:
                 scala = pose_padre.scale
-                if max(scala) - min(scala) > 1e-3:
-                    padri_scala.append(
-                        "%s (%.2f/%.2f/%.2f)"
-                        % (genitore.name, scala.x, scala.y, scala.z)
-                    )
+            else:
+                scala = None
+            if scala is not None and max(scala) - min(scala) > 1e-3:
+                padri_scala.append(
+                    "%s (%.2f/%.2f/%.2f)"
+                    % (genitore.name, scala.x, scala.y, scala.z)
+                )
             genitore = genitore.parent
     if padri_scala:
         preview = ", ".join(padri_scala[:5])
@@ -791,9 +802,15 @@ def compute_mapping(arm_obj, settings):
     src_obj = _source_obj(arm_obj, settings)
     src_bones = src_obj.data.bones
     all_bone_names = [b.name for b in arm_obj.data.bones]
+    same_armature = (src_obj is arm_obj)
 
-    # Gestione intelligente dei token vuoti per evitare auto-collisioni
-    if src_norm.token and not dst_norm.token:
+    if not same_armature:
+        # Con armature separate sorgente e destinazione sono spazi di nomi
+        # distinti: i token vuoti non causano auto-collisioni.
+        src_names = [b.name for b in src_bones if src_norm.has_token(b.name)]
+        dst_names = [n for n in all_bone_names if dst_norm.has_token(n)]
+    elif src_norm.token and not dst_norm.token:
+        # Gestione intelligente dei token vuoti sulla stessa armatura
         src_names = [n for n in all_bone_names if src_norm.has_token(n)]
         src_set = set(src_names)
         dst_names = [n for n in all_bone_names if n not in src_set]
@@ -804,11 +821,6 @@ def compute_mapping(arm_obj, settings):
     else:
         src_names = [n for n in all_bone_names if src_norm.has_token(n)]
         dst_names = [n for n in all_bone_names if dst_norm.has_token(n)]
-
-    # Con armature separate le ossa sorgente sono quelle dell'armatura sorgente:
-    # così la destinazione non deve contenere per forza una copia delle ossa DEF.
-    if src_obj is not arm_obj:
-        src_names = [b.name for b in src_bones if src_norm.has_token(b.name)]
 
     # Indice delle destinazioni per chiave di confronto
     dst_index = {}
@@ -838,8 +850,11 @@ def compute_mapping(arm_obj, settings):
             results.append(MappingResult(src_name, "", 'unmatched_src', "Nome base vuoto"))
             continue
 
-        # Esclude sempre il self-matching (un osso non può copiare da se stesso)
-        candidates = [c for c in dst_index.get(core, []) if c[0] != src_name]
+        # Esclude il self-matching solo sulla stessa armatura (un osso non puo'
+        # copiare da se stesso; su armature separate ossa omonime sono valide).
+        candidates = dst_index.get(core, [])
+        if same_armature:
+            candidates = [c for c in candidates if c[0] != src_name]
 
         if side is not None:
             candidates = [c for c in candidates if _side_compatible(side, c[1])]
@@ -985,6 +1000,15 @@ def _infer_token_rule(owner_name, source_name):
     source = source_name or ""
     if not owner or not source or owner == source:
         return None
+
+    # Se entrambi i nomi condividono lo stesso lato esterno (es. Hand_MCH.L /
+    # Hand_DEF.L), toglie il lato prima della LCS per isolare il token suffisso.
+    base_o, side_o, found_o = _split_side(owner)
+    base_s, side_s, found_s = _split_side(source)
+    if found_o and found_s and side_o == side_s and base_o and base_s:
+        owner, source = base_o, base_s
+        if owner == source:
+            return None
 
     matcher = difflib.SequenceMatcher(None, owner, source)
     match = matcher.find_longest_match(0, len(owner), 0, len(source))

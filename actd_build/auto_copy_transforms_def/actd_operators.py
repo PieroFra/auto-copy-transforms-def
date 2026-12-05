@@ -68,7 +68,12 @@ class ACTD_OT_dest_preset(Operator):
     token_type: StringProperty(default="PREFIX")
 
     def execute(self, context):
-        _apply_dest_preset(_settings(context), self.preset, self.token_type)
+        if not _apply_dest_preset(_settings(context), self.preset, self.token_type):
+            self.report(
+                {'WARNING'},
+                _translate_report_text("Preset destinazione non valido."),
+            )
+            return {'CANCELLED'}
         return {'FINISHED'}
 
 
@@ -161,6 +166,8 @@ class ACTD_OT_learn_pattern(Operator):
             self.report({'ERROR'}, _translate_report_text("Seleziona un'armatura attiva in Pose Mode."))
             return {'CANCELLED'}
 
+        active_pb = getattr(context, "active_pose_bone", None)
+        active_name = active_pb.name if active_pb is not None else None
         candidati = []
         for pb in arm_obj.pose.bones:
             if not _is_pose_bone_selected(pb):
@@ -171,10 +178,11 @@ class ACTD_OT_learn_pattern(Operator):
             if not copie:
                 continue
             active = getattr(pb.constraints, "active", None)
-            if active is not None and active.type in CONSTRAINT_TYPE_LABELS:
-                candidati.append((pb, active))
+            chosen = active if (active is not None and active.type in CONSTRAINT_TYPE_LABELS) else copie[0]
+            if pb.name == active_name:
+                candidati.insert(0, (pb, chosen))
             else:
-                candidati.append((pb, copie[0]))
+                candidati.append((pb, chosen))
 
         if not candidati:
             self.report(
@@ -957,7 +965,7 @@ def _collect_generated_rows():
                     "armatura": arm.name,
                     "osso": bone_name,
                     "constraint": con_name,
-                    "tipo": con.type if con is not None else "",
+                    "tipo": con.type if con is not None else entry.get("type", ""),
                     "sorgente": (
                         getattr(con, "subtarget", "")
                         if con is not None else entry.get("bone", "")
@@ -1064,7 +1072,6 @@ class ACTD_OT_mute_all(Operator):
     def execute(self, context):
         settings = _settings(context)
         state = not bool(settings.mute_state)
-        settings.mute_state = state
 
         changed = 0
         for arm in bpy.data.objects:
@@ -1075,6 +1082,9 @@ class ACTD_OT_mute_all(Operator):
                     if _is_generated(arm, pose_bone, con):
                         con.mute = state
                         changed += 1
+
+        if changed:
+            settings.mute_state = state
 
         azione = "mutati" if state else "riattivati"
         _set_maintenance_report(
@@ -1266,6 +1276,7 @@ class ACTD_OT_restore_backup(Operator):
         # M7 (Feature 2): ossa ripristinate per armatura, per contare dopo il
         # ciclo quante hanno gia' keyframe di bake nell'action.
         ossa_per_armatura = {}
+        posizioni_pendenti = {}
         for row in rows:
             if not isinstance(row, dict):
                 saltati += 1
@@ -1396,10 +1407,9 @@ class ACTD_OT_restore_backup(Operator):
                 except (TypeError, ValueError):
                     posizione = None
                 if posizione is not None and posizione >= 0:
-                    corrente = pose_bone.constraints.find(con.name)
-                    if (corrente != -1 and corrente != posizione
-                            and posizione < len(pose_bone.constraints)):
-                        pose_bone.constraints.move(corrente, posizione)
+                    posizioni_pendenti.setdefault(
+                        (arm.name, pose_bone.name), (pose_bone, [])
+                    )[1].append((posizione, len(posizioni_pendenti.get((arm.name, pose_bone.name), (None, []))[1]), con.name))
                 # Il campo 'generato' decide se il constraint ricreato torna
                 # nel registro: i manuali salvati da REPLACE "Rimuovi tutto"
                 # devono restare manuali, altrimenti il primo "Rimuovi
@@ -1422,6 +1432,16 @@ class ACTD_OT_restore_backup(Operator):
                 continue
             ossa_per_armatura.setdefault(arm, set()).add(pose_bone.name)
             ripristinati += 1
+
+        # Seconda passata per ripristinare l'ordine nello stack in ordine
+        # crescente di posizione: evita inversioni quando le righe JSON non
+        # sono ordinate dal basso verso l'alto.
+        for pose_bone, moves in posizioni_pendenti.values():
+            for posizione, _idx, nome_con in sorted(moves):
+                corrente = pose_bone.constraints.find(nome_con)
+                if (corrente != -1 and corrente != posizione
+                        and posizione < len(pose_bone.constraints)):
+                    pose_bone.constraints.move(corrente, posizione)
 
         msg = (
             "Ripristino completato: %d constraint ricreati; %d gia' presenti; "
@@ -1457,6 +1477,21 @@ class ACTD_OT_restore_backup(Operator):
         return {'FINISHED'}
 
 
+def _write_export_safe(filename, writer_fn, rows):
+    """Scrive in _export_base_dir, ripiegando su tempdir se cwd non e' scrivibile."""
+    base = _export_base_dir()
+    path = os.path.join(base, filename)
+    try:
+        writer_fn(path, rows)
+        return path
+    except OSError:
+        if bpy.data.filepath or os.path.normcase(base) == os.path.normcase(bpy.app.tempdir):
+            raise
+        fallback_path = os.path.join(bpy.app.tempdir, filename)
+        writer_fn(fallback_path, rows)
+        return fallback_path
+
+
 class ACTD_OT_export_csv(Operator):
     """Esporta il registro dei constraint generati in CSV."""
 
@@ -1472,11 +1507,12 @@ class ACTD_OT_export_csv(Operator):
     def execute(self, context):
         settings = _settings(context)
         rows = _collect_generated_rows()
-        path = os.path.join(
-            _export_base_dir(), f"actd_export_{_export_timestamp()}.csv"
-        )
         try:
-            _write_export_csv(path, rows)
+            path = _write_export_safe(
+                f"actd_export_{_export_timestamp()}.csv",
+                _write_export_csv,
+                rows,
+            )
         except OSError as exc:
             self.report({'ERROR'}, _translate_report_text(f"Impossibile scrivere il CSV: {exc}"))
             return {'CANCELLED'}
@@ -1504,11 +1540,12 @@ class ACTD_OT_export_json(Operator):
     def execute(self, context):
         settings = _settings(context)
         rows = _collect_generated_rows()
-        path = os.path.join(
-            _export_base_dir(), f"actd_export_{_export_timestamp()}.json"
-        )
         try:
-            _write_export_json(path, rows)
+            path = _write_export_safe(
+                f"actd_export_{_export_timestamp()}.json",
+                _write_export_json,
+                rows,
+            )
         except OSError as exc:
             self.report({'ERROR'}, _translate_report_text(f"Impossibile scrivere il JSON: {exc}"))
             return {'CANCELLED'}

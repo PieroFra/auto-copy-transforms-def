@@ -132,6 +132,8 @@ def _is_generated(owner, pose_bone, con):
     for old_name, entry in bones.items():
         if old_name in presenti or not isinstance(entry, dict):
             continue
+        if entry.get("type") and entry.get("type") != con.type:
+            continue
         if entry.get("bone") != getattr(con, "subtarget", ""):
             continue
         if entry.get("obj") and entry.get("obj") != target_name:
@@ -255,7 +257,7 @@ def _apply_stack_position(pose_bone, con, settings):
         # Primo constraint IK eseguito prima del nostro: ci mettiamo davanti
         target_index = None
         for i, other in enumerate(constraints):
-            if other is con:
+            if i == current_index:
                 continue
             if other.type == 'IK' and i < current_index:
                 target_index = i

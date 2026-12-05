@@ -28,7 +28,7 @@ class ACTD_Settings(PropertyGroup):
             "la stessa armatura su cui vengono creati i constraint"
         ),
         type=bpy.types.Object,
-        poll=lambda self, obj: obj.type == 'ARMATURE',
+        poll=lambda self, obj: obj is not None and obj.type == 'ARMATURE',
         update=_mark_preview_stale,
     )
 
@@ -81,6 +81,7 @@ class ACTD_Settings(PropertyGroup):
         ),
         items=CONSTRAINT_TYPE_ITEMS,
         default='COPY_TRANSFORMS',
+        update=_update_auto_constraint_name,
     )
 
     # Modulo 4: diagnostica pre-flight

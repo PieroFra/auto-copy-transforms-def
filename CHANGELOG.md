@@ -1,160 +1,97 @@
 # Changelog
 
-All notable changes to **Auto Copy Transforms DEF** (A.C.T.D.) are documented in this file.
+All notable changes to Auto Copy Transforms DEF (A.C.T.D.) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-- **Repository:** <https://github.com/PieroFra/auto-copy-transforms-def>
-- **License:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html)
+- Repository: <https://github.com/PieroFra/auto-copy-transforms-def>
+- License: [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html)
+
+## [Unreleased]
+
+### Fixed
+
+- Separate-armature mapping and token inference (`actd_tokens.py`): when `source_object` is a different armature, empty or identical tokens (`"" -> ""` or `"DEF_" -> "DEF_"`) map homonymous bones across armatures without self-collision filtering; `_infer_token_rule` strips matching outer side markers (such as `.L` / `.R`) before LCS so suffix tokens like `_DEF` / `_MCH` isolate cleanly.
+- Bake matrix inversion and intermediate-frame shear (`actd_bake.py`): added `_safe_inverted` fallback (`inverted_safe()`) for singular parent scales; `_bake_collect_matrices` collects the full ancestor chain; `_shear_padre_non_uniforme` checks every collected frame (`per_frame`) so transient non-uniform parent scale still names the parent bone; `actd.export_prep` rejects inverted frame ranges (`frame_end < frame_start`).
+- Restore order, registry, and pattern learning (`actd_operators.py`, `actd_registry.py`): `actd.restore_backup` runs a second pass sorted by target stack position so out-of-order backup rows restore `[C0, C1, C2]` in order; `actd.learn_pattern` prioritizes `context.active_pose_bone`; `_is_generated` matches `entry.get("type")` before matching renamed constraints; `_apply_stack_position` compares `i == current_index`; `_collect_generated_rows` keeps `entry.get("type", "")` on orphan entries.
+- Operator and UI guards (`actd_operators.py`, `actd_logic.py`, `actd_properties.py`, `actd_ui.py`, `actd_i18n.py`): `actd.mute_all` leaves `mute_state` unchanged when zero generated constraints were updated; `actd.dest_preset` rejects invalid `token_type` values; changing `constraint_type` updates the automatic `constraint_name` without marking the preview stale; `ACTD_Settings.source_object` poll and `ACTD_PT_advanced` guard against `None` objects or missing pose data; `actd.export_csv` and `actd.export_json` fall back to `bpy.app.tempdir` via `_write_export_safe` when `cwd` is not writable on unsaved `.blend` files.
+
+### Tests
+
+- Added `actd_build/test_hunt_real_rig.py` (31 checks): covers all 18 operators, all 6 panels in IT/EN, dual-armature skinned mesh with `QUATERNION`/`XYZ`/`AXIS_ANGLE` rotation modes, intermediate-frame parent shear, `KEEP` mixed types, `REPLACE` with manual constraints, corrupt restore JSON, and glTF export/reimport.
+- Local regression total: 20 suites, 944 checks passed, 0 failed (`ExpectedTotal = 944` in `tools/verify.config.psd1`).
 
 ## [1.6.0] - 2026-12-04
 
 ### Added
 
-- **Actionable shear report**: every row of the bake/export-prep report now
-  carries the bone with shear, the parent responsible and its scale, with an
-  "and N more" tail instead of a silent cut; `diagnose_rig` adds a warning
-  finding for parents with non-uniform scale, visible in "Verify rig" before
-  applying or baking.
-- **Backup schema version**: the `version` field of the backup payload is now
-  read and reported, with an explicit warning when the backup comes from a
-  different version of the add-on.
-- **Keyframe warning on restore**: the restore report counts the bones to
-  restore that already carry bake keyframes (pose-doubling risk with
-  `owner_space` LOCAL); nothing is deleted automatically.
+- Actionable shear report: every row of the bake and export-prep report names the bone with shear, the parent responsible, and its scale, with an "and N more" summary instead of a silent cut; `diagnose_rig` adds a warning for parents with non-uniform scale in "Verify rig" before applying or baking.
+- Backup schema version: `actd.restore_backup` reads and reports the `version` field of the backup payload, warning when the backup comes from a different add-on version.
+- Keyframe warning on restore: the restore report counts destination bones that already carry bake keyframes (pose-doubling risk with `owner_space` `LOCAL`) without deleting them automatically.
 - The restore file browser opens in the backup folder.
-- **Faithful restore**: the backup schema now also stores `use_offset`,
-  `remove_target_shear` and `head_tail` (tolerant read: 1.5.0 backups keep
-  working).
-- **Real glTF export suite** `test_export_gltf.py`: rig with generated
-  constraints, `actd.export_prep`, `bpy.ops.export_scene.gltf`, re-import in
-  an empty scene and world-matrix comparison bone by bone; round-trip with
-  post-bake MUTE and REMOVE, worst-case delta 5.36e-07.
-- README/SPEC shear-and-export note: the T/R/S and glTF/FBX intrinsic limit,
-  the two practical ways out (uniform-scale parent or manual corrective bone)
-  and what a glTF export does not carry (shear, bones without weights).
+- Faithful restore: the backup schema now stores `use_offset`, `remove_target_shear`, and `head_tail` (tolerant reader keeps 1.5.0 backups working).
+- Real glTF export suite `test_export_gltf.py`: exports a rig with generated constraints after `actd.export_prep` via `bpy.ops.export_scene.gltf`, re-imports it in an empty scene, and compares world matrices bone by bone across post-bake `MUTE` and `REMOVE` (worst-case delta `5.36e-07`).
+- Documented shear and export limits in README/SPEC: intrinsic T/R/S and glTF/FBX constraints, practical workarounds (uniform-scale parent or manual corrective bone), and what glTF export drops (shear and weightless bones).
 
 ### Fixed
 
-- Restore fidelity: influence 0.0 no longer comes back as 1.0, manual
-  constraints saved by REPLACE stay manual instead of entering the generated
-  registry, position -1 (or missing) no longer moves the constraint, and
-  `use_offset`/`remove_target_shear`/`head_tail` round-trip.
+- Restore fidelity: influence `0.0` no longer restores as `1.0`, manual constraints saved by `REPLACE` stay manual instead of entering the generated registry, position `-1` (or missing) no longer moves the constraint, and `use_offset`, `remove_target_shear`, and `head_tail` round-trip.
 
 ### Tests
 
-- `test_mod_bake.py` rewritten without mocks: real shear scene (non-uniform
-  parent scale, COPY_TRANSFORMS child from a rotated source), assertions on
-  bone name, count and measured delta after MUTE.
+- Rewrote `test_mod_bake.py` without mocks against a real shear scene (non-uniform parent scale and rotated `COPY_TRANSFORMS` child), asserting bone name, count, and measured delta after `MUTE`.
 - Full regression: 19 suites, 913/913 checks passed, 0 failures.
-- Documentation realignment: `SPEC.md` aligned to the active add-on (generated
-  package), version 1.6.0 and the 19-suite table; `docs/DEVELOPMENT.md`,
-  `docs/RELEASE_CHECKLIST.md` and `AGENTS.md` moved to 19 suites / 913 checks.
+- Aligned `SPEC.md`, `docs/DEVELOPMENT.md`, `docs/RELEASE_CHECKLIST.md`, and `AGENTS.md` to version 1.6.0 and 19 suites / 913 checks.
 
 ## [1.5.0] - 2026-11-30
 
 ### Added
 
-- **Bake for export**: new `actd.bake_generated` operator and "Bake per
-  esportazione" section turn the constraints the add-on generated (registry)
-  into visual keyframes, so the rig survives glTF/FBX export (Copy Transforms
-  constraints do not export). Two-phase bake: evaluated matrices are
-  collected with constraints active, then basis-equivalent keyframes are
-  written (location/rotation/scale) — the visual pose is unchanged within
-  1e-4 after the constraints are muted or removed, for poses representable
-  by Blender's T/R/S channels. Shear (non-uniform scaling combined with
-  rotation) cannot be stored in pose channels: the bake detects it and
-  reports it as a warning instead of silently approximating.
-- Options: bake only the selected pose bones or every registry bone, custom
-  frame range instead of the scene range, and post-bake action — keep the
-  generated constraints, mute them (default) or remove them.
-- Removal reuses the 1.4.0 protection: an automatic JSON backup is written
-  first (same schema as the JSON export); if the backup cannot be written,
-  the constraints are left in place (keyframes are still created).
-
-- **Export prep**: one-click `actd.export_prep` bakes and mutes every
-  generated constraint in every armature of the scene over the scene frame
-  range, and reports the manual copy constraints that are still active — the
-  ones glTF/FBX will not evaluate.
-- **Restore from backup**: `actd.restore_backup` recreates the constraints
-  recorded in an `actd_replace_backup_*.json` file (Replace mode and bake
-  with removal) with the same name, type, target/subtarget, influence, spaces
-  and mute state, and puts them back in the generated registry. Rows with an
-  invalid armature/bone/type are skipped and counted; duplicate restores never
-  duplicate constraints.
-- UI: the bake tools live in the new "Bake ed esportazione" sub-panel, with
-  the report shown right there; Restore sits in the Maintenance panel.
+- Bake for export (`actd.bake_generated` and the "Bake per esportazione" panel): turns generated constraints in the registry into visual keyframes so rigs survive glTF/FBX export. Two-phase bake collects evaluated matrices with constraints active, then writes basis-equivalent location/rotation/scale keyframes so the visual pose stays unchanged within `1e-4` after constraints are muted or removed (for poses representable by Blender's T/R/S channels); detects non-uniform-scale shear and warns instead of approximating silently.
+- Bake options: filter to selected pose bones or all registry bones, custom frame range instead of the scene range, and post-bake action (keep, mute by default, or remove generated constraints).
+- Removal safety: reuses the 1.4.0 automatic JSON backup before removing constraints; if writing the backup fails, constraints stay in place (keyframes are still created).
+- Export prep (`actd.export_prep`): one-click bake and mute for every generated constraint across all scene armatures over the scene frame range, plus a warning list of active manual copy constraints that glTF/FBX will not evaluate.
+- Restore from backup (`actd.restore_backup`): recreates constraints from `actd_replace_backup_*.json` (created by Replace mode or bake with removal) with their name, type, target/subtarget, influence, spaces, and mute state, returning generated ones to the registry while skipping invalid rows and avoiding duplicates.
+- UI: bake tools sit in the "Bake ed esportazione" sub-panel with an inline report; Restore sits in the Maintenance panel.
 
 ### Fixed
 
-- **AXIS_ANGLE bake**: with the destination bone in Axis Angle rotation mode,
-  the baked pose diverged after mute/remove (up to ~0.7 matrix delta). Root
-  cause: on Blender 5.2 `rotation_axis_angle` is `(angle, x, y, z)` — the
-  angle is the FIRST element (Blender's own round-trip writes Rz(90°) as
-  `(1.5708, 0, 0, 1)`), while the bake wrote `(x, y, z, angle)`. Found by
-  adversarial bug hunt (case H3), fixed with a permanent regression test.
+- `AXIS_ANGLE` bake: with a destination bone in `AXIS_ANGLE` rotation mode, the baked pose previously diverged up to ~0.7 matrix delta after mute/remove because Blender 5.2 stores `rotation_axis_angle` as `(angle, x, y, z)` rather than `(x, y, z, angle)`. Fixed and covered by regression case H3.
 
 ### Tests
 
-- New suite `test_mod_bake.py` (61 checks): keyframes on the right bones and
-  channels, visual equivalence after mute and after remove, backup JSON
-  schema, KEEP/MUTE/REMOVE behaviors, selected-bones-only filter, custom
-  frame range, empty registry, parent-child chain basis conversion, AXIS_ANGLE
-  rotation mode, bake re-run, export prep on every armature, manual-constraint
-  warning, empty scene. New suite `test_mod_restore.py` (36 checks): full
-  REMOVE -> restore cycle, duplicate restore, invalid files, invalid rows,
-  muted state, spaces/influence round-trip. Adversarial hunt suites `test_hunt_bake.py` (19 checks) and
-  `test_hunt_m2.py` (16 checks) are now part of the runner. Full
-  regression now 831 checks over 18 suites.
+- Added `test_mod_bake.py` (61 checks), `test_mod_restore.py` (36 checks), `test_hunt_bake.py` (19 checks), and `test_hunt_m2.py` (16 checks). Full regression reached 831 checks across 18 suites.
 
 ## [1.4.0] - 2026-11-30
 
 ### Breaking changes
 
-- **REPLACE mode ("Sostituisci")** removes every Copy Transforms constraint on
-  the destination bone, including constraints created manually and not by the
-  add-on. This destructive behavior is now protected two ways: removing manual
-  constraints requires an explicit confirmation in the "Confirm constraint
-  replacement" popup (the "Confirm manual removal" option is disabled by
-  default — without it, manual constraints are never removed), and an automatic
-  JSON backup is always written before any removal
-  (`actd_replace_backup_<armature>_<timestamp>.json`, saved next to the `.blend`
-  or in Blender's temp folder if the file is unsaved, using the same schema as
-  the JSON export). If the backup cannot be written, the replacement is
-  cancelled.
+- `REPLACE` mode ("Sostituisci") removes every Copy Transforms constraint on the destination bone, including manual constraints. Removing manual constraints now requires explicit confirmation in the "Confirm constraint replacement" popup ("Confirm manual removal" is off by default), and an automatic JSON backup (`actd_replace_backup_<armature>_<timestamp>.json`, next to the `.blend` or in Blender's temp folder) is always written first; if the backup fails, replacement cancels.
 
 ### Compatibility
 
-- Declared compatibility: Blender 4.2+ (4.2 LTS, 4.3, 4.4, 5.0, 5.1) on both
-  installation paths (legacy add-on and extension manifest).
+- Declared compatibility: Blender 4.2+ (4.2 LTS, 4.3, 4.4, 5.0, 5.1) for both legacy add-on and extension manifest installs.
 - Officially tested: Blender 5.2 LTS only (full regression suite).
 
 ### Known issues
 
-- Blender 4.2–5.1 are declared compatible but have not been verified with the
-  full regression suite; the UI has been verified manually on Blender 5.2 only.
-- The generated-constraint registry is an ID property on the armature object:
-  deleting or renaming constraints manually outside the Maintenance panel can
-  leave orphan entries (removable via "Clean registry").
+- Blender 4.2-5.1 are declared compatible but have not been verified with the full regression suite; the UI has been verified manually on Blender 5.2 only.
+- The generated-constraint registry is an ID property on the armature object: deleting or renaming constraints manually outside the Maintenance panel can leave orphan entries (removable via "Clean registry").
 
 ## [1.3.2] - 2026-11-16
 
 ### Fixed
 
-- KEEP mode now counts by constraint type. On the same bone, a Copy Location,
-  a Copy Rotation and a Copy Scale coexist side by side, each checked against
-  its own type: no more "already exists" when the types actually differ.
-- REPLACE mode only touches constraints the add-on generated. Constraints you
-  made by hand stay put, even without going through the confirmation dialog.
-- Generated constraints get a per-type name (one per type instead of one
-  shared name), so you can tell them apart at a glance in the modifier stack.
+- `KEEP` mode now counts by constraint type, allowing `Copy Location`, `Copy Rotation`, and `Copy Scale` to coexist on the same bone without false "already exists" skips.
+- `REPLACE` mode only touches constraints generated by the add-on, leaving manual constraints intact without triggering the confirmation dialog.
+- Generated constraints receive per-type names instead of one shared name so they stay distinguishable in the stack.
 
 ## [1.3.1] - 2026-11-04
 
 ### Changed
 
-- Version bump to 1.3.1; `bl_info`, extension manifest and package texts aligned.
+- Version bump to 1.3.1; `bl_info`, extension manifest, and package texts aligned.
 
 ## [1.3.0] - 2026-10-27
 
@@ -166,10 +103,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Documentation only: English and Italian READMEs and package texts (ZIP/RAR)
-  aligned to the Blender 4.2+ compatibility matrix.
-- In-addon "Info" popup text aligned: tested on Blender 5.2 LTS, declared
-  compatible with Blender 4.2+.
+- Documentation only: English and Italian READMEs and package texts (ZIP/RAR) aligned to the Blender 4.2+ compatibility matrix.
+- In-addon "Info" popup text aligned: tested on Blender 5.2 LTS, declared compatible with Blender 4.2+.
 
 ### Fixed
 
@@ -193,30 +128,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Simplified panel: the add-on presets are now a dropdown menu and rarely used
-  controls moved to the **Advanced** section.
-- Clearer UI labels, no longer truncated in the sidebar.
+- Simplified panel: add-on presets moved into a dropdown menu and secondary controls moved to the Advanced section.
+- Shortened UI labels so they do not truncate in the sidebar.
 
 ### Notes
 
-- **REPLACE** removes all Copy Transforms constraints on the armature, including
-  constraints created manually and not by the add-on.
+- `REPLACE` removes all Copy Transforms constraints on the armature, including manual constraints.
 - Quality: 538/538 checks passed on Blender 5.2 (11 suites, zero failures).
 
 ## [1.1.2] - 2026-10-22
 
 ### Changed
 
-- Simplified UI: the most used settings (bone presets, tokens, mapping rules,
-  replacement) are grouped into a preset dropdown menu.
-- Rarely used options (filters, exclusions, cleanup options, technical details)
-  moved to the **Avanzate / Advanced** panel, shrinking the main panel.
-- Clearer field labels in both Italian and English.
+- Simplified UI: core settings (bone presets, tokens, mapping rules, replacement) grouped into a preset dropdown menu.
+- Secondary options (filters, exclusions, cleanup options, technical details) moved to the Advanced panel.
+- Shortened field labels in Italian and English.
 
 ### Notes
 
-- **REPLACE** removes every Copy Transforms constraint on the armature,
-  including the ones not generated by the add-on.
+- `REPLACE` removes every Copy Transforms constraint on the armature, including manual constraints.
 - Quality: 538/538 checks passed on Blender 5.2.
 
 ## [1.1.1] - 2026-10-21
@@ -224,13 +154,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Default tokens: `DEF_` for sources and `MCH_` for destinations.
-- Fully bilingual IT/EN interface, following Blender's interface language.
-- UI labels reorganized and no longer truncated in the sidebar.
+- Bilingual IT/EN interface following Blender's interface language.
+- UI labels reorganized to avoid sidebar truncation.
 
 ### Added
 
-- Per-panel diagnostic report: each panel shows its own report, with a separate
-  **Advanced** panel.
+- Per-panel diagnostic report with a separate Advanced panel.
 
 ### Notes
 
@@ -240,9 +169,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Default tokens are now `DEF_` / `MCH_`; tokens with `-` remain supported.
-- Cleaner main panel: quick start, numbered sections and readable fields.
-- Clearer README, screenshots and release checklist.
+- Default tokens set to `DEF_` / `MCH_`; tokens with `-` remain supported.
+- Cleaned up main panel layout, README, screenshots, and release checklist.
 
 ### Added
 

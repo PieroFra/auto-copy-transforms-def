@@ -52,10 +52,11 @@ def _dest_preset_token_type(preset):
 
 def _apply_dest_preset(settings, preset, token_type):
     """Imposta token e tipo destinazione da un preset (uso unico in UI)."""
-    if settings is None or not preset:
-        return
+    if settings is None or not preset or token_type not in ('PREFIX', 'SUFFIX'):
+        return False
     settings.dest_token = preset
     settings.dest_token_type = token_type
+    return True
 
 
 def _on_dest_preset_chosen(self, context):
@@ -91,15 +92,20 @@ def _on_dest_preset_chosen(self, context):
 #  PROPERTY GROUPS
 # =============================================================================
 
-def _mark_preview_stale(self, context):
-    # Se il nome del constraint e' ancora quello automatico, lo riallinea ai
-    # token correnti: cosi' la UI passa da AUTO_COPY_MCH_to_DEF a
-    # AUTO_COPY_FK_to_DEF appena cambia il token sorgente, senza toccare la
-    # tab Avanzate. Un nome scritto dall'utente resta invariato.
+def _update_auto_constraint_name(self, context):
+    """Riallinea il nome automatico del constraint a tipo e token correnti."""
     name = getattr(self, "constraint_name", "") or ""
     if ((name.startswith("AUTO_COPY_") and "_to_" in name)
             or (name.startswith("AUTO COPY ") and " to " in name)):
         suggested = _suggest_constraint_name(self)
         if suggested != name:
             self.constraint_name = suggested
+
+
+def _mark_preview_stale(self, context):
+    # Se il nome del constraint e' ancora quello automatico, lo riallinea ai
+    # token correnti: cosi' la UI passa da AUTO_COPY_MCH_to_DEF a
+    # AUTO_COPY_FK_to_DEF appena cambia il token sorgente, senza toccare la
+    # tab Avanzate. Un nome scritto dall'utente resta invariato.
+    _update_auto_constraint_name(self, context)
     self.preview_is_stale = True

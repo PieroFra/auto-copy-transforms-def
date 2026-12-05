@@ -64,6 +64,8 @@ _REPORT_PATTERNS = (
      r"select the bones."),
     (re.compile(r"^Range frame non valido: fine prima dell'inizio\.$"),
      r"Invalid frame range: end before start."),
+    (re.compile(r"^Preset destinazione non valido\.$"),
+     r"Invalid destination preset."),
     (re.compile(
         r"^Backup non scritto: constraint non rimossi "
         r"\(keyframe comunque creati\)\.$"),
@@ -1083,6 +1085,7 @@ _EN_TRANSLATIONS = {
     "Token destinazione DEF_": "Destination token DEF_",
     "Token destinazione _ctrl": "Destination token _ctrl",
     "Nessun osso selezionato in Pose Mode.": "No bone selected in Pose Mode.",
+    "Preset destinazione non valido.": "Invalid destination preset.",
 }
 
 _IT_TRANSLATIONS = {

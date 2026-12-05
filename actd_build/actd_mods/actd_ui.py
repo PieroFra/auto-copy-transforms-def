@@ -243,7 +243,11 @@ class ACTD_PT_advanced(Panel):
         if settings.stack_position == 'BEFORE_IK':
             has_ik = any(
                 c.type == 'IK'
-                for pb in (context.object.pose.bones if context.object else ())
+                for pb in (
+                    context.object.pose.bones
+                    if (context.object is not None and context.object.pose is not None)
+                    else ()
+                )
                 for c in pb.constraints
             )
             if not has_ik:
