@@ -18,6 +18,38 @@ the constraint stack in a few clicks.
 
 [Download v1.6.0](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.0) · [Issues](https://github.com/PieroFra/auto-copy-transforms-def/issues)
 
+## Quick Install
+
+- **Recommended Blender Version:** **Blender 5.2 LTS** (officially tested locally) · **Minimum:** **Blender 4.2 LTS** (`blender_manifest.toml`).
+
+1. **Blender Extensions (Recommended):** open **Edit > Preferences > Get Extensions**, search **"Auto Copy Transforms DEF"** ([extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/)), and click **Install**.
+2. **GitHub Release ZIP (Alternative):** download `auto_copy_transforms_def-1.6.0.zip` from [v1.6.0](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.0) and install via **Edit > Preferences > Get Extensions > Install from Disk...**.
+3. Open **3D View > Sidebar (`N`) > Auto Copy Transforms** in **Pose Mode**, set source/destination tokens (`MCH_` / `DEF_`), click **Preview**, then **Apply constraints**.
+
+## Short Demo
+
+https://github.com/user-attachments/assets/5c1aaaa4-1f92-4324-9f85-f9e061e073b8
+
+![Main panel](docs/demo-panel.png)
+![Mapping preview](docs/demo-preview.png)
+
+## Concrete Example of the Result
+
+Verified in Blender `5.2.0 LTS` on `gate_scene.blend` (`2` pairs) and `audit_rig.blend` (`67` `DEF_` bones paired with `67` `MCH_` source bones):
+
+- **Mapping & Constraints:** `SrcArm` (`MCH_*`) -> `DestArm` (`DEF_*`, `ORG_*`) builds `67` `COPY_TRANSFORMS` constraints alongside existing rig constraints without touching manual constraints.
+- **Tracked & Reversible:** every generated constraint is stored in `actd_generated` on the armature inside the `.blend`, so **Mute/Unmute**, **Bake & Export prep** (`603` keyframes baked and `.glb` reimported cleanly), and **Remove generated constraints** work deterministically.
+
+## Release & Publication Status
+
+| Channel | Status |
+|---|---|
+| **Blender Extensions** | `v1.6.0` — **Approved & Live** on [extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/) (Min Blender `4.2.0`) |
+| **GitHub Release** | [`v1.6.0`](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.0) (`auto_copy_transforms_def-1.6.0.zip` + `Auto_Copy_Transforms_DEF_1.6.0.rar` + SHA256) |
+| **Local Validated** | `v1.6.0` (HEAD `f453976`) — `944/944` checks across `20` suites on Blender `5.2.0 LTS` (`ALL_GATES_OK`, UI probe `77` labels `flagged=0`, clean install & `1.5.0 -> 1.6.0` upgrade verified) |
+
+---
+
 **New in 1.6.0 — export proven for real.** A new suite exports a rigged
 character with baked constraints to glTF and re-imports it, verifying the pose
 bone by bone (round-trip MUTE/REMOVE, worst-case delta 5.36e-07). Restoring
@@ -281,9 +313,10 @@ test_export_gltf.py     real glTF export round-trip (23 checks)
 test_mod_restore.py     restore from backup JSON (72 checks)
 test_hunt_bake.py       adversarial hunt: bake edge cases
 test_hunt_m2.py         adversarial hunt: restore and export prep
+test_hunt_real_rig.py   real rig export/round-trip checks (31 checks)
 ```
 
-Run the canonical audit (all 19 suites, with each `test_out.txt`
+Run the canonical audit (all 20 suites, with each `test_out.txt`
 checked and the expected per-suite counts enforced):
 
 ```powershell
@@ -311,15 +344,15 @@ invoke Blender directly, for example:
   --background --factory-startup --python actd_build\test_actd.py
 ```
 
-Audit status: **913/913 checks passed, 0 failures** (19 suites) on Blender 5.2. The runner
+Audit status: **944/944 checks passed, 0 failures** (20 suites) on Blender 5.2. The runner
 expects: `test_mod1.py` 47, `test_mod2.py` 18, `test_mod3.py` 24,
 `test_mod4.py` 47, `test_func1.py` 5, `test_actd.py` 106,
 `test_mod_types.py` 49, `test_keep_mixed_types.py` 25,
 `test_mod_autoprefix.py` 35, `test_mod_learn.py` 40, `test_mod6.py` 170,
 `test_i18n.py` 65, `test_mod7.py` 50, `test_mod_std.py` 22,
 `test_mod_bake.py` 80, `test_export_gltf.py` 23, `test_mod_restore.py` 72,
-`test_hunt_bake.py` 19 and
-`test_hunt_m2.py` 16. The suites report `SUPERATO` (the historical
+`test_hunt_bake.py` 19, `test_hunt_m2.py` 16 and
+`test_hunt_real_rig.py` 31. The suites report `SUPERATO` (the historical
 `test_actd.py` reports `TUTTI I TEST SUPERATI`). The first four suites total
 136/136.
 

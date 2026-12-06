@@ -18,6 +18,38 @@ e costruisce lo stack di constraint in pochi click.
 
 [Download v1.6.0](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.0) · [Issues](https://github.com/PieroFra/auto-copy-transforms-def/issues)
 
+## Installazione Rapida
+
+- **Versione Blender raccomandata:** **Blender 5.2 LTS** (testata ufficialmente in locale) · **Minima:** **Blender 4.2 LTS** (`blender_manifest.toml`).
+
+1. **Blender Extensions (consigliata):** apri **Edit > Preferences > Get Extensions**, cerca **"Auto Copy Transforms DEF"** ([extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/)) e clicca **Installa**.
+2. **ZIP GitHub Release (alternativa):** scarica `auto_copy_transforms_def-1.6.0.zip` dalla [release v1.6.0](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.0) e installa da **Edit > Preferences > Get Extensions > Install from Disk...**.
+3. Apri **3D View > Sidebar (`N`) > Auto Copy Transforms** in **Pose Mode**, imposta i token sorgente/destinazione (`MCH_` / `DEF_`), clicca **Anteprima** e poi **Applica constraint**.
+
+## Demo Breve
+
+https://github.com/user-attachments/assets/5c1aaaa4-1f92-4324-9f85-f9e061e073b8
+
+![Pannello principale](docs/demo-panel.png)
+![Anteprima mappatura](docs/demo-preview.png)
+
+## Esempio Concreto del Risultato
+
+Verificato in Blender `5.2.0 LTS` su `gate_scene.blend` (`2` coppie) e `audit_rig.blend` (`67` ossa `DEF_` abbinate a `67` ossa sorgente `MCH_`):
+
+- **Mappatura e Constraint:** `SrcArm` (`MCH_*`) -> `DestArm` (`DEF_*`, `ORG_*`) crea `67` constraint `COPY_TRANSFORMS` accanto ai constraint già presenti, senza toccare quelli manuali.
+- **Tracciato e Reversibile:** ogni constraint generato è salvato in `actd_generated` sull'armatura dentro il `.blend`, quindi **Mute/Unmute**, **Preparazione all'export** (`603` keyframe cotti e `.glb` reimportato pulito) e **Rimuovi constraint creati** funzionano in modo deterministico.
+
+## Stato di pubblicazione e test
+
+| Canale | Stato |
+|---|---|
+| **Blender Extensions** | `v1.6.0` — **Approvata e Live** su [extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/) (Min Blender `4.2.0`) |
+| **GitHub Release** | [`v1.6.0`](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.0) (`auto_copy_transforms_def-1.6.0.zip` + `Auto_Copy_Transforms_DEF_1.6.0.rar` + SHA256) |
+| **Validata in locale** | `v1.6.0` (HEAD `f453976`) — `944/944` controlli su `20` suite in Blender `5.2.0 LTS` (`ALL_GATES_OK`, sonda UI `77` etichette `flagged=0`, installazione pulita & upgrade `1.5.0 -> 1.6.0` verificati) |
+
+---
+
 **Novità in 1.6.0 — export provato sul file vero.** Una nuova suite esporta
 un rig con constraint baked in glTF e lo reimporta, verificando la posa osso
 per osso (round-trip MUTE/REMOVE, delta peggiore 5.36e-07). Il ripristino da
@@ -283,9 +315,10 @@ test_export_gltf.py     round-trip reale export glTF (23 controlli)
 test_mod_restore.py     ripristino dal backup JSON (72 controlli)
 test_hunt_bake.py       caccia avversariale: casi limite del bake
 test_hunt_m2.py         caccia avversariale: restore e export prep
+test_hunt_real_rig.py   verifiche reali export/round-trip su rig (31 controlli)
 ```
 
-Esegui l'audit canonico (tutte le 19 suite, con verifica di ogni
+Esegui l'audit canonico (tutte le 20 suite, con verifica di ogni
 `test_out.txt` e controllo dei conteggi attesi per suite):
 
 ```powershell
@@ -314,15 +347,15 @@ avvia Blender direttamente, ad esempio:
   --background --factory-startup --python actd_build\test_actd.py
 ```
 
-Esito dell'audit: **913/913 controlli superati, 0 falliti** (19 suite) su Blender 5.2. Il runner
+Esito dell'audit: **944/944 controlli superati, 0 falliti** (20 suite) su Blender 5.2. Il runner
 si aspetta: `test_mod1.py` 47, `test_mod2.py` 18, `test_mod3.py` 24,
 `test_mod4.py` 47, `test_func1.py` 5, `test_actd.py` 106,
 `test_mod_types.py` 49, `test_keep_mixed_types.py` 25,
 `test_mod_autoprefix.py` 35, `test_mod_learn.py` 40, `test_mod6.py` 170,
 `test_i18n.py` 65, `test_mod7.py` 50, `test_mod_std.py` 22,
 `test_mod_bake.py` 80, `test_export_gltf.py` 23, `test_mod_restore.py` 72,
-`test_hunt_bake.py` 19 e
-`test_hunt_m2.py` 16 controlli. Le suite riportano `SUPERATO`; la storica
+`test_hunt_bake.py` 19, `test_hunt_m2.py` 16 e
+`test_hunt_real_rig.py` 31 controlli. Le suite riportano `SUPERATO`; la storica
 `test_actd.py` stampa `TUTTI I TEST SUPERATI`. Le prime quattro suite
 totalizzano 136/136.
 
