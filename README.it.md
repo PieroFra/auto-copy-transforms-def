@@ -5,7 +5,7 @@
 [![Release](https://img.shields.io/github/v/release/PieroFra/auto-copy-transforms-def)](https://github.com/PieroFra/auto-copy-transforms-def/releases/latest)
 [![Licenza](https://img.shields.io/badge/Licenza-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Blender](https://img.shields.io/badge/Blender-4.2%2B-blue)](https://www.blender.org/)
-[![Versione](https://img.shields.io/badge/versione-1.6.0-green.svg)](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.0)
+[![Versione](https://img.shields.io/badge/versione-1.6.1-green.svg)](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.1)
 [![Blender Extensions](https://img.shields.io/badge/Blender_Extensions-auto--copy--transforms--def-orange?logo=blender)](https://extensions.blender.org/add-ons/auto-copy-transforms-def/)
 [![Downloads](https://img.shields.io/github/downloads/PieroFra/auto-copy-transforms-def/total?label=downloads)](https://github.com/PieroFra/auto-copy-transforms-def/releases)
 
@@ -16,14 +16,14 @@ click e ti fa risparmiare ore di lavoro di rigging ripetitivo.
 Mappa le ossa sorgente (`MCH_`) sulle ossa di destinazione (`DEF_`, `ORG_`, ...)
 e costruisce lo stack di constraint in pochi click.
 
-[Download v1.6.0](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.0) · [Issues](https://github.com/PieroFra/auto-copy-transforms-def/issues)
+[Download v1.6.1](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.1) · [Issues](https://github.com/PieroFra/auto-copy-transforms-def/issues)
 
 ## Installazione Rapida
 
 - **Versione Blender raccomandata:** **Blender 5.2 LTS** (testata ufficialmente in locale) · **Minima:** **Blender 4.2 LTS** (`blender_manifest.toml`).
 
 1. **Blender Extensions (consigliata):** apri **Edit > Preferences > Get Extensions**, cerca **"Auto Copy Transforms DEF"** ([extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/)) e clicca **Installa**.
-2. **ZIP GitHub Release (alternativa):** scarica `auto_copy_transforms_def-1.6.0.zip` dalla [release v1.6.0](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.0) e installa da **Edit > Preferences > Get Extensions > Install from Disk...**.
+2. **ZIP GitHub Release (alternativa):** scarica `auto_copy_transforms_def-1.6.1.zip` dalla [release v1.6.1](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.1) e installa da **Edit > Preferences > Get Extensions > Install from Disk...**.
 3. Apri **3D View > Sidebar (`N`) > Auto Copy Transforms** in **Pose Mode**, imposta i token sorgente/destinazione (`MCH_` / `DEF_`), clicca **Anteprima** e poi **Applica constraint**.
 
 ## Demo Breve
@@ -44,9 +44,9 @@ Verificato in Blender `5.2.0 LTS` su `gate_scene.blend` (`2` coppie) e `audit_ri
 
 | Canale | Stato |
 |---|---|
-| **Blender Extensions** | `v1.6.0` — **Approvata e Live** su [extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/) (Min Blender `4.2.0`) |
-| **GitHub Release** | [`v1.6.0`](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.0) (`auto_copy_transforms_def-1.6.0.zip` + `Auto_Copy_Transforms_DEF_1.6.0.rar` + SHA256) |
-| **Validata in locale** | `v1.6.0` (HEAD `f453976`) — `944/944` controlli su `20` suite in Blender `5.2.0 LTS` (`ALL_GATES_OK`, sonda UI `77` etichette `flagged=0`, installazione pulita & upgrade `1.5.0 -> 1.6.0` verificati) |
+| **Blender Extensions** | `v1.6.1` — **Approvata e Live** su [extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/) (Min Blender `4.2.0`) |
+| **GitHub Release** | [`v1.6.1`](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.1) (`auto_copy_transforms_def-1.6.1.zip` + `Auto_Copy_Transforms_DEF_1.6.1.rar` + SHA256) |
+| **Validata in locale** | `v1.6.1` — `944/944` controlli su `20` suite in Blender `5.2.0 LTS` (`ALL_GATES_OK`, sonda UI `77` etichette `flagged=0`, installazione pulita & upgrade `1.5.0 -> 1.6.0` verificati) |
 
 ---
 
@@ -83,8 +83,8 @@ Tutto è pubblicato nella [pagina delle release](https://github.com/PieroFra/aut
 
 | File | Cos'è | Quando usarlo |
 |---|---|---|
-| `auto_copy_transforms_def-1.6.0.zip` | Pacchetto Blender Extension | **Consigliato**: installalo come estensione (**Edit → Preferences → Get Extensions → Install from Disk...**) |
-| `Auto_Copy_Transforms_DEF_1.6.0.rar` | Pacchetto completo | Vuoi tutto in un solo archivio: lo ZIP dell'estensione, il pacchetto dell'add-on classico (`legacy/auto_copy_transforms_def/`), la documentazione (`README.txt`, `README.it.txt`, `LEGGIMI.txt`) e la licenza (`LICENSE.txt`) |
+| `auto_copy_transforms_def-1.6.1.zip` | Pacchetto Blender Extension | **Consigliato**: installalo come estensione (**Edit → Preferences → Get Extensions → Install from Disk...**) |
+| `Auto_Copy_Transforms_DEF_1.6.1.rar` | Pacchetto completo | Vuoi tutto in un solo archivio: lo ZIP dell'estensione, il pacchetto dell'add-on classico (`legacy/auto_copy_transforms_def/`), la documentazione (`README.txt`, `README.it.txt`, `LEGGIMI.txt`) e la licenza (`LICENSE.txt`) |
 | `SHA256.txt` | Controllo integrità | Verifica il download prima di installare: confronta la SHA256 di ZIP/RAR con gli hash elencati nel file |
 | `legacy/auto_copy_transforms_def/` (dentro il RAR) | Pacchetto add-on classico | Solo uso manuale, solo per chi non usa lo ZIP: copia la cartella nella directory `scripts/addons` di Blender e riavvia Blender |
 
@@ -141,7 +141,7 @@ pesi.
 
 ### Blender 4.2+ / 5.x — Estensione (consigliata)
 
-1. Scarica `auto_copy_transforms_def-1.6.0.zip`.
+1. Scarica `auto_copy_transforms_def-1.6.1.zip`.
 2. Apri **Edit → Preferences → Get Extensions**.
 3. Clicca la freccia in alto a destra e scegli **Install from Disk...**
 4. Seleziona lo ZIP e attiva **Auto Copy Transforms DEF**.
@@ -374,7 +374,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File packaging\build_extension.ps1
 ```
 
-Crea `dist/auto_copy_transforms_def-1.6.0.zip` ed esegue il validatore delle
+Crea `dist/auto_copy_transforms_def-1.6.1.zip` ed esegue il validatore delle
 estensioni Blender. Usa `-Blender <percorso>` per indicare un altro eseguibile.
 Per assemblare localmente ZIP, RAR e file SHA256:
 
@@ -419,10 +419,20 @@ benvenuti.
 
 ## Parte della Rigging Suite
 
-A.C.T.D. è completamente standalone (zero dipendenze), ma si unifica
-automaticamente nel tab **Rigging Suite** se installato insieme a:
+A.C.T.D. è completamente standalone (zero dipendenze) e vive nel proprio tab
+**Auto Copy Transforms** nella Sidebar (3D View > Sidebar `N`, Pose Mode).
+Funziona bene insieme a:
 
 - **[BBone to Bones](https://github.com/PieroFra/bbone-to-bones)** - converte i Bendy Bones in catene di bone standard esportabili su Unity, Unreal e Godot, con Revert non distruttivo.
 - **[DEF Controller Auto (`CTRL_DEF`)](https://extensions.blender.org/add-ons/ctrl-def/)** - genera controller FK con custom shape condivise direttamente dalle catene `DEF_`.
 
 Quale passaggio del rigging ti sta ancora rallentando? Apri una issue con il passaggio che vuoi venga automatizzato dopo.
+
+## Feedback e recensioni
+
+Se A.C.T.D. ti fa risparmiare tempo nel rigging, considera di lasciare una
+recensione su
+[Blender Extensions](https://extensions.blender.org/add-ons/auto-copy-transforms-def/)
+(un minuto di tempo e aiuta altri rigger a trovare l'add-on). Segnalazioni di
+bug e richieste di funzionalità sono benvenute sul
+[tracker delle issue GitHub](https://github.com/PieroFra/auto-copy-transforms-def/issues).

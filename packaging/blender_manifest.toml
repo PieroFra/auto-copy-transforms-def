@@ -1,9 +1,9 @@
 schema_version = "1.0.0"
 
 id = "auto_copy_transforms_def"
-version = "1.6.0"
+version = "1.6.1"
 name = "Auto Copy Transforms DEF"
-tagline = "Automatic Copy Transforms between DEF and MCH bones"
+tagline = "Batch bone constraints & cross-armature wiring, preview and bake"
 maintainer = "Pierfrancesco Diodato"
 type = "add-on"
 
@@ -19,19 +19,28 @@ copyright = [
 
 tags = [
   "Rigging",
+  "Animation",
 ]
 
 description = """
-Automatically create copy constraints (COPY_TRANSFORMS) on destination bones
-(DEF_, ORG_, ...) by mapping the names of source bones (MCH_).
+Automatically batch-create copy constraints (COPY_TRANSFORMS, COPY_ROTATION,
+COPY_LOCATION, COPY_SCALE) on destination bones (DEF_, ORG_, ...) by mapping
+the names of source bones (MCH_), within one armature or across two armatures.
 
-Features: separate source armature, Copy Transforms/Rotation/Location/Scale,
-configurable mix and spaces, bone-collection filters, pre-flight diagnostics,
-automatic prefix detection, pattern learning from an existing constraint,
-registry maintenance and CSV/JSON export.
+Name mapping supports prefix/suffix tokens, LCS templates, and regular
+expressions. A live preview shows every pair before anything is applied, and
+pre-flight rig diagnostics flag missing targets, rest-orientation issues,
+drivers, and collection filters.
 
-The interface is available in Italian and English, following Blender's
-interface language. English and Italian documentation are included.
+Every generated constraint is tracked in a reversible JSON registry stored on
+the armature: mute, unmute, convert to manual, clean, or remove them at any
+time. A faithful backup/restore recreates constraints from JSON, and Bake &
+Export Prep turns generated constraints into keyframes verified by glTF
+round-trip tests, so rigged characters export to glTF/FBX cleanly.
+
+The runtime interface is available in Italian and English, following Blender's
+interface language. English and Italian documentation are included. Requires
+Blender 4.2 LTS or newer (tested on 5.2 LTS), with zero external dependencies.
 
 Developed with AI assistance, under the direction and review of the author.
 
