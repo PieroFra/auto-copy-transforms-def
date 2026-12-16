@@ -323,6 +323,21 @@ class ACTD_OT_diagnose(Operator):
         return {'FINISHED'}
 
 
+def _is_generated_constraint(arm_obj, pose_bone, con):
+    """True se il constraint e' dell'addon: voce di registro o rinomina.
+
+    Criterio unico della modalita' REPLACE: un constraint e' "generato" solo se
+    il suo nome compare nel registro dell'armatura (``_registry_constraint_names``)
+    oppure fra quelli riconosciuti da ``_find_all_generated`` (che include il
+    fallback di rinomina manuale). I constraint manuali, anche omonimi, restano
+    tali.
+    """
+    return (
+        con.name in _registry_constraint_names(arm_obj, pose_bone)
+        or con.name in {c.name for c in _find_all_generated(arm_obj, pose_bone)}
+    )
+
+
 def _classifica_replace(arm_obj, results, selected, con_type):
     """Classifica i constraint toccati dalla modalita' REPLACE.
 
@@ -410,7 +425,11 @@ def _collect_replace_targets(arm_obj, results, selected, con_type, scelta):
     (``_classifica_replace``): con 'GENERATED_ONLY' i constraint manuali restano
     sull'osso e non entrano nel backup. Ogni riga segue lo schema di
     ``actd.export_json`` e in piu' dichiara se il constraint e' generato e
-    l'istante della rilevazione.
+    l'istante della rilevazione. La sorgente si legge dal registro (l'osso
+    logico della coppia, es. ``MCH_a``) invece che dal subtarget del constraint,
+    che con la compensazione degli assi di rest punta all'helper
+    ``ACTD_REST_*``: senza la voce di registro il ripristino non saprebbe quale
+    osso ricreare ne' che l'helper serviva.
     """
     rows = []
     stamp = datetime.now().isoformat(timespec="seconds")
@@ -420,12 +439,15 @@ def _collect_replace_targets(arm_obj, results, selected, con_type, scelta):
         if scelta == 'GENERATED_ONLY' and not generato:
             continue
         target = getattr(con, "target", None)
+        reg_entry = _registry_entry(arm_obj, pose_bone, con.name)
         row = {
             "armatura": arm_obj.name,
             "osso": pose_bone.name,
             "constraint": con.name,
             "tipo": con.type,
-            "sorgente": getattr(con, "subtarget", ""),
+            "sorgente": (
+                reg_entry.get("bone") or getattr(con, "subtarget", "")
+            ),
             "target_object": target.name if target is not None else "",
             "influenza": "%.3f" % con.influence,
             "mix_mode": getattr(con, "mix_mode", ""),
@@ -445,6 +467,11 @@ def _collect_replace_targets(arm_obj, results, selected, con_type, scelta):
         for campo in ("use_offset", "remove_target_shear", "head_tail"):
             if hasattr(con, campo):
                 row[campo] = getattr(con, campo)
+        # Solo le voci agganciate a un helper portano i campi dell'helper: il
+        # ripristino ricrea l'osso e ripunta il subtarget.
+        if reg_entry.get("helper_bone"):
+            row["helper_bone"] = reg_entry["helper_bone"]
+            row["helper_obj"] = reg_entry.get("helper_obj", "")
         rows.append(row)
     return rows
 
@@ -640,6 +667,91 @@ class ACTD_OT_apply(Operator):
                 )
                 return {'CANCELLED'}
 
+        # v1.7.0: compensazione degli assi di rest. Con l'opzione attiva le
+        # coppie con orientamenti di rest diversi ricevono un osso helper
+        # nascosto sull'armatura sorgente. Le specifiche si raccolgono qui e si
+        # creano tutte in UN SOLO passaggio di Edit Mode, prima del ciclo
+        # principale: aprire la modalita' per ogni osso sarebbe lentissimo.
+        compensate = bool(getattr(settings, "compensate_rest_offset", False))
+        helper_specs = []
+        helper_map = {}
+        # Helper che potrebbero restare orfani dopo sostituzione o
+        # aggiornamento: si annotano adesso, si ripuliscono a fine ciclo.
+        cleanup_helpers = set()
+        if compensate:
+            target_bones = target_obj.data.bones
+            for res in results:
+                if res.status not in ('match', 'resolved'):
+                    continue
+                if selected is not None:
+                    if res.source not in selected and res.dest not in selected:
+                        continue
+
+                # Sorgente e destinazione devono esistere davvero: una coppia
+                # risolta su un osso sparito non produce helper.
+                src_bone = target_bones.get(res.source)
+                dst_bone = arm_obj.data.bones.get(res.dest)
+                if src_bone is None or dst_bone is None:
+                    continue
+
+                # Armatura sorgente diversa: gli assi di rest non sono
+                # confrontabili nello stesso spazio, quindi si compensa
+                # sempre. Stessa armatura: solo se gli assi divergono.
+                if target_obj is arm_obj and _matrix_axes_diff(
+                    src_bone.matrix_local.to_3x3(),
+                    dst_bone.matrix_local.to_3x3(),
+                ) <= 0.5:
+                    continue
+
+                # REPLACE 'solo generati': un constraint manuale dello stesso
+                # tipo resta sull'osso e il ciclo salta la creazione. Un helper
+                # creato qui non verrebbe mai agganciato, quindi resta orfano
+                # sull'armatura sorgente: la specifica non si raccoglie proprio.
+                if (settings.existing_mode == 'REPLACE'
+                        and replace_choice == 'GENERATED_ONLY'):
+                    pose_bone = arm_obj.pose.bones.get(res.dest)
+                    if pose_bone is not None and any(
+                        c.type == con_type
+                        and not _is_generated_constraint(arm_obj, pose_bone, c)
+                        for c in pose_bone.constraints
+                    ):
+                        continue
+
+                existing_helper = ""
+                if settings.existing_mode != 'REPLACE':
+                    # KEEP: il constraint generato che il ciclo trovera'
+                    # decide se serve un helper nuovo.
+                    pose_bone = arm_obj.pose.bones.get(res.dest)
+                    if pose_bone is not None:
+                        esistenti = [
+                            c for c in _find_all_generated(arm_obj, pose_bone)
+                            if c.type == con_type
+                            and (
+                                getattr(c, "subtarget", "") == res.source
+                                or _registry_entry(
+                                    arm_obj, pose_bone, c.name
+                                ).get("bone") == res.source
+                            )
+                        ]
+                        if esistenti and settings.update_mode != 'UPDATE':
+                            # Constraint conservato com'e': nessun helper da
+                            # creare, l'eventuale esistente resta invariate.
+                            continue
+                        if esistenti:
+                            # UPDATE: si riusa l'helper gia' registrato, ma solo
+                            # se esiste ancora nell'armatura sorgente.
+                            voce = _registry_entry(
+                                arm_obj, pose_bone, esistenti[0].name
+                            )
+                            helper_esistente = voce.get("helper_bone", "")
+                            if helper_esistente in target_bones:
+                                existing_helper = helper_esistente
+
+                helper_specs.append((res.dest, res.source, existing_helper))
+            helper_map = _ensure_rest_helpers(
+                target_obj, arm_obj, helper_specs, con_type=con_type
+            )
+
         # Stessa classificazione anche per la rimozione: in 'GENERATED_ONLY' un
         # constraint fuori dal registro resta sull'osso, come dice il backup.
         generati_replace = set()
@@ -664,6 +776,12 @@ class ACTD_OT_apply(Operator):
                 errors.append(f"Osso '{res.dest}' non trovato in Pose Mode.")
                 continue
 
+            # Helper di rest della coppia: se c'e', il constraint punta all'helper
+            # e non all'osso sorgente. Vuoto quando la coppia non ne ha uno.
+            eff_subtarget = helper_map.get(res.dest, res.source)
+            h_obj = target_obj if res.dest in helper_map else None
+            h_bone = helper_map.get(res.dest, "")
+
             # 1. Modalità REPLACE: rimuove i constraint esistenti dello stesso tipo
             if settings.existing_mode == 'REPLACE':
                 keep_manual = False
@@ -674,17 +792,30 @@ class ACTD_OT_apply(Operator):
                     # registro dell'armatura OPPURE tra quelli rilevati da
                     # _find_all_generated (che include il fallback di rinomina).
                     # I constraint manuali, anche omonimi, restano intatti.
-                    is_generated = (
-                        con.name in _registry_constraint_names(arm_obj, pose_bone)
-                        or con.name in {
-                            c.name for c in _find_all_generated(arm_obj, pose_bone)
-                        }
+                    is_generated = _is_generated_constraint(
+                        arm_obj, pose_bone, con
                     )
                     if replace_choice == 'GENERATED_ONLY' and not is_generated:
                         # Scelta esplicita di conservare i manuali: non si crea
                         # un doppione sopra il constraint che resta.
                         keep_manual = True
                         continue
+                    # La voce di registro ricorda l'helper di rest: il constraint
+                    # sta per sparire, quindi la coppia va raccolta adesso.
+                    entry = _registry_entry(arm_obj, pose_bone, con.name)
+                    if entry.get("helper_bone"):
+                        cleanup_helpers.add((
+                            entry.get("helper_obj") or arm_obj.name,
+                            entry["helper_bone"],
+                        ))
+                    # Un constraint convertito in manuale non ha piu' una voce di
+                    # registro, ma continua a puntare all'helper: la coppia si
+                    # ricava dal constraint stesso, prima di rimuoverlo, altrimenti
+                    # l'helper resterebbe orfano sull'armatura sorgente.
+                    sub_t = getattr(con, "subtarget", "")
+                    tgt_o = getattr(con, "target", None)
+                    if sub_t.startswith(_REST_HELPER_PREFIX) and tgt_o is not None:
+                        cleanup_helpers.add((tgt_o.name, sub_t))
                     _forget_generated(arm_obj, pose_bone, con.name)
                     pose_bone.constraints.remove(con)
                     replaced += 1
@@ -699,19 +830,26 @@ class ACTD_OT_apply(Operator):
 
                 con = pose_bone.constraints.new(con_type)
                 warnings.extend(
-                    _configure_constraint(con, con_name, target_obj, res.source, settings)
+                    _configure_constraint(con, con_name, target_obj, eff_subtarget, settings)
                 )
                 _apply_stack_position(pose_bone, con, settings)
-                _mark_generated(arm_obj, pose_bone, con, target_obj, res.source)
+                _mark_generated(
+                    arm_obj, pose_bone, con, target_obj, res.source,
+                    helper_obj=h_obj, helper_bone=h_bone,
+                )
                 created += 1
                 continue
 
             # 2. Modalità KEEP: controlla prima i constraint generati dall'addon
             # Filtro sulla sorgente: un secondo constraint sullo stesso osso
             # verso un'altra sorgente (es. FK_ dopo MCH_) va creato, non skippato.
+            # L'helper di rest puo' allontanare il subtarget dal nome dell'osso
+            # sorgente: il nome resta scritto nella voce di registro, quindi la
+            # corrispondenza si verifica su entrambi.
             generated_all = [
                 c for c in _find_all_generated(arm_obj, pose_bone)
                 if getattr(c, "subtarget", "") == res.source
+                or _registry_entry(arm_obj, pose_bone, c.name).get("bone") == res.source
             ]
             same_type = [c for c in generated_all if c.type == con_type]
 
@@ -720,6 +858,13 @@ class ACTD_OT_apply(Operator):
                 extras = same_type[1:]
                 if extras:
                     for extra in extras:
+                        # Come sopra: l'helper va letto prima che la voce sparisca.
+                        entry = _registry_entry(arm_obj, pose_bone, extra.name)
+                        if entry.get("helper_bone"):
+                            cleanup_helpers.add((
+                                entry.get("helper_obj") or arm_obj.name,
+                                entry["helper_bone"],
+                            ))
                         _forget_generated(arm_obj, pose_bone, extra.name)
                         pose_bone.constraints.remove(extra)
                     warnings.append(
@@ -728,13 +873,24 @@ class ACTD_OT_apply(Operator):
 
                 if settings.update_mode == 'UPDATE':
                     old_name = generated.name
+                    # La voce vecchia si legge prima di riscrivere il registro:
+                    # dopo la riscrittura l'helper non sarebbe piu' ricavabile.
+                    entry = _registry_entry(arm_obj, pose_bone, old_name)
+                    if entry.get("helper_bone"):
+                        cleanup_helpers.add((
+                            entry.get("helper_obj") or arm_obj.name,
+                            entry["helper_bone"],
+                        ))
                     warnings.extend(_configure_constraint(
-                        generated, con_name, target_obj, res.source, settings
+                        generated, con_name, target_obj, eff_subtarget, settings
                     ))
                     _apply_stack_position(pose_bone, generated, settings)
                     if generated.name != old_name:
                         _forget_generated(arm_obj, pose_bone, old_name)
-                    _mark_generated(arm_obj, pose_bone, generated, target_obj, res.source)
+                    _mark_generated(
+                        arm_obj, pose_bone, generated, target_obj, res.source,
+                        helper_obj=h_obj, helper_bone=h_bone,
+                    )
                     updated += 1
                 else:
                     skipped += 1
@@ -742,7 +898,7 @@ class ACTD_OT_apply(Operator):
 
             # 3. Controllo duplicati manuali equivalenti
             if settings.avoid_duplicates:
-                duplicate = _find_matching_copy(pose_bone, target_obj, res.source, settings)
+                duplicate = _find_matching_copy(pose_bone, target_obj, eff_subtarget, settings)
                 if duplicate is not None:
                     skipped += 1
                     warnings.append(
@@ -753,11 +909,19 @@ class ACTD_OT_apply(Operator):
             # 4. Creazione nuovo constraint
             con = pose_bone.constraints.new(con_type)
             warnings.extend(
-                _configure_constraint(con, con_name, target_obj, res.source, settings)
+                _configure_constraint(con, con_name, target_obj, eff_subtarget, settings)
             )
             _apply_stack_position(pose_bone, con, settings)
-            _mark_generated(arm_obj, pose_bone, con, target_obj, res.source)
+            _mark_generated(
+                arm_obj, pose_bone, con, target_obj, res.source,
+                helper_obj=h_obj, helper_bone=h_bone,
+            )
             created += 1
+
+        # Gli helper di rest raccolti durante il giro si valutano a giri
+        # finiti: a questo punto il registro e' gia' aggiornato.
+        if cleanup_helpers:
+            _cleanup_unreferenced_rest_helpers(cleanup_helpers)
 
         # Gli avvisi di configurazione (mix non supportato, shear ignorato) sono
         # identici per ogni osso: si riportano una sola volta, e in testa, cosi'
@@ -861,6 +1025,8 @@ class ACTD_OT_remove(Operator):
                 return {'CANCELLED'}
 
         removed = 0
+        # Coppie (oggetto, osso) degli helper di rest da valutare a fine giro.
+        cleanup_helpers = set()
         con_type = _constraint_type(settings)
         for pose_bone in arm_obj.pose.bones:
             if selected is not None and pose_bone.name not in selected:
@@ -870,11 +1036,20 @@ class ACTD_OT_remove(Operator):
                 if con.type == con_type and _is_generated(
                     arm_obj, pose_bone, con
                 ):
+                    # Il constraint sparisce: l'helper di rest va letto prima.
+                    entry = _registry_entry(arm_obj, pose_bone, con.name)
+                    if entry.get("helper_bone"):
+                        cleanup_helpers.add((
+                            entry.get("helper_obj") or arm_obj.name,
+                            entry["helper_bone"],
+                        ))
                     _forget_generated(arm_obj, pose_bone, con.name)
                     pose_bone.constraints.remove(con)
                     removed += 1
 
-        _prune_registry(arm_obj)
+        _prune_registry(arm_obj, removed_helpers=cleanup_helpers)
+        if cleanup_helpers:
+            _cleanup_unreferenced_rest_helpers(cleanup_helpers)
 
         _set_preview_report(settings, f"Constraint rimossi: {removed}")
         self.report({'INFO'}, _translate_report_text(f"Rimossi {removed} constraint."))
@@ -903,7 +1078,10 @@ class ACTD_OT_clean_registry(Operator):
             self.report({'ERROR'}, _translate_report_text("Seleziona un'armatura attiva."))
             return {'CANCELLED'}
 
-        removed = _prune_registry(arm_obj)
+        cleanup_helpers = set()
+        removed = _prune_registry(arm_obj, removed_helpers=cleanup_helpers)
+        if cleanup_helpers:
+            _cleanup_unreferenced_rest_helpers(cleanup_helpers)
         _set_maintenance_report(
             settings, f"Voci orfane rimosse dal registro: {removed}"
         )
@@ -1298,14 +1476,26 @@ class ACTD_OT_restore_backup(Operator):
             )
             influenza_row = _restore_influenza(row)
             mix_row = _restore_field(row, "mix_mode")
+            helper_row = _restore_field(row, "helper_bone")
             firma_presente = False
             for esistente in pose_bone.constraints:
                 if esistente.type != con_type:
                     continue
                 if not _is_generated(arm, pose_bone, esistente):
                     continue
-                if getattr(esistente, "subtarget", "") != sorgente_row:
-                    continue
+                # Il subtarget di un constraint ripristinato puo' essere
+                # l'osso helper di rest invece dell'osso sorgente: la firma
+                # coincide anche quando il subtarget e' l'helper scritto
+                # nella riga, o quando il registro ricorda quell'osso
+                # sorgente per il constraint rinominato.
+                subtarget_esistente = getattr(esistente, "subtarget", "")
+                if subtarget_esistente != sorgente_row:
+                    if not helper_row:
+                        continue
+                    if subtarget_esistente != helper_row and _registry_entry(
+                            arm, pose_bone, esistente.name).get(
+                                "bone") != sorgente_row:
+                        continue
                 target_esistente = getattr(esistente, "target", None)
                 nome_target = (
                     target_esistente.name if target_esistente is not None else ""
@@ -1346,9 +1536,36 @@ class ACTD_OT_restore_backup(Operator):
                 if target is not None:
                     con.target = target
                 subtarget = _restore_field(row, "sorgente")
-                if subtarget:
+                # Un constraint salvato con l'helper di rest deve tornare a
+                # puntare a un helper: la riga lo dichiara nel campo
+                # 'helper_bone', oppure il subtarget e' gia' un nome di
+                # helper che nell'armatura sorgente non esiste piu' (bake con
+                # rimozione o pulizia). L'helper si ricrea prima di assegnare
+                # il subtarget, altrimenti l'assegnazione fallirebbe e il
+                # constraint copierebbe dalla posa di rest dell'osso
+                # sorgente invece che dal suo spazio.
+                wants_helper = bool(_restore_field(row, "helper_bone")) or (
+                    subtarget.startswith(_REST_HELPER_PREFIX)
+                    and target is not None
+                    and subtarget not in target.data.bones
+                )
+                eff_subtarget = subtarget
+                h_obj = None
+                h_bone = ""
+                if (wants_helper and target is not None
+                        and getattr(target, "type", None) == 'ARMATURE'
+                        and subtarget in target.data.bones):
+                    recreated = _ensure_rest_helpers(
+                        target, arm, [(pose_bone.name, subtarget, "")],
+                        con_type=con_type,
+                    )
+                    if pose_bone.name in recreated:
+                        eff_subtarget = recreated[pose_bone.name]
+                        h_obj = target
+                        h_bone = eff_subtarget
+                if eff_subtarget:
                     try:
-                        con.subtarget = subtarget
+                        con.subtarget = eff_subtarget
                     except (TypeError, RuntimeError):
                         pass
                 try:
@@ -1406,7 +1623,10 @@ class ACTD_OT_restore_backup(Operator):
                 if generato_row is None:
                     generato_row = True
                 if generato_row:
-                    _mark_generated(arm, pose_bone, con, target, subtarget)
+                    _mark_generated(
+                        arm, pose_bone, con, target, subtarget,
+                        helper_obj=h_obj, helper_bone=h_bone,
+                    )
             except Exception:
                 # Nessuno stato parziale: se la riga non si completa, il
                 # constraint appena creato viene rimosso.
@@ -1605,6 +1825,159 @@ class ACTD_OT_show_info(Operator):
                     icon=icon,
                 )
                 op.url = doc_url
+
+
+class ACTD_OT_export_mapping_profile(Operator):
+    """Esporta la mappatura corrente come profilo JSON riusabile."""
+
+    bl_idname = "actd.export_mapping_profile"
+    bl_label = "Esporta profilo JSON"
+    bl_description = "Esporta la mappatura corrente come profilo JSON"
+    bl_options = {'REGISTER'}
+
+    filepath: StringProperty(
+        name="File profilo JSON",
+        subtype='FILE_PATH',
+    )
+    filter_glob: StringProperty(
+        default="*.json",
+        options={'HIDDEN'},
+    )
+
+    @classmethod
+    def poll(cls, context):
+        return _poll_armature(context)
+
+    def invoke(self, context, event):
+        # Nome proposto nella cartella del .blend: il browser file si apre gia'
+        # sul percorso giusto e l'utente puo' solo confermare o cambiarlo.
+        if not self.filepath:
+            self.filepath = os.path.join(
+                _export_base_dir(),
+                f"actd_profile_{_export_timestamp()}.json",
+            )
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        arm_obj = context.object
+        settings = _settings(context)
+
+        if arm_obj is None or arm_obj.type != 'ARMATURE':
+            self.report({'ERROR'}, _translate_report_text("Seleziona un'armatura attiva."))
+            return {'CANCELLED'}
+
+        pattern_err = _validate_pattern(settings)
+        if pattern_err:
+            self.report({'ERROR'}, _translate_report_text(pattern_err))
+            return {'CANCELLED'}
+
+        results = compute_mapping(arm_obj, settings)
+        payload = serialize_mapping_profile(arm_obj, settings, results)
+
+        def _scrivi_profilo_json(path, dati):
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(dati, handle, ensure_ascii=False, indent=2)
+
+        try:
+            if self.filepath:
+                _scrivi_profilo_json(self.filepath, payload)
+                path = self.filepath
+            else:
+                # Nessun percorso scelto: si riusa la scrittura con ripiego in
+                # tempdir gia' usata dalle altre esportazioni.
+                path = _write_export_safe(
+                    f"actd_profile_{_export_timestamp()}.json",
+                    _scrivi_profilo_json,
+                    payload,
+                )
+        except OSError as exc:
+            self.report(
+                {'ERROR'},
+                _translate_report_text(f"Impossibile scrivere il profilo JSON: {exc}"),
+            )
+            return {'CANCELLED'}
+
+        coppie = len(payload.get("pairs", []))
+        _set_preview_report(
+            settings,
+            f"Profilo JSON salvato in: {path}\nCoppie esportate: {coppie}",
+        )
+        self.report(
+            {'INFO'}, _translate_report_text(f"Profilo JSON salvato: {path}")
+        )
+        return {'FINISHED'}
+
+
+class ACTD_OT_import_mapping_profile(Operator):
+    """Importa una mappatura da profilo JSON e aggiorna l'anteprima."""
+
+    bl_idname = "actd.import_mapping_profile"
+    bl_label = "Importa profilo JSON"
+    bl_description = "Importa una mappatura da file JSON e aggiorna l'anteprima"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    filepath: StringProperty(
+        name="File profilo JSON",
+        subtype='FILE_PATH',
+    )
+    filter_glob: StringProperty(
+        default="*.json",
+        options={'HIDDEN'},
+    )
+
+    @classmethod
+    def poll(cls, context):
+        return _poll_armature(context)
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        arm_obj = context.object
+        settings = _settings(context)
+
+        if not self.filepath:
+            self.report(
+                {'WARNING'},
+                _translate_report_text("Nessun file di profilo selezionato."),
+            )
+            return {'CANCELLED'}
+
+        try:
+            with open(self.filepath, "r", encoding="utf-8") as handle:
+                text = handle.read()
+            data = parse_mapping_profile_json(text)
+        except (OSError, ValueError) as exc:
+            self.report(
+                {'ERROR'},
+                _translate_report_text(f"Profilo JSON non leggibile: {exc}"),
+            )
+            return {'CANCELLED'}
+
+        # La tabella importata viaggia nel campo JSON grezzo: e' la stessa che
+        # compute_mapping legge gia', nessuna copia da mantenere allineata.
+        settings.mapping_profile_json = json.dumps(data, ensure_ascii=False)
+        if settings.mapping_profile == 'NONE':
+            settings.mapping_profile = (
+                data["profile"] if data["profile"] != 'NONE' else 'AUTO'
+            )
+
+        results = compute_mapping(arm_obj, settings)
+        _store_preview(settings, arm_obj, results)
+        _set_preview_report(
+            settings,
+            (
+                f"Profilo importato da: {self.filepath}\n"
+                f"Coppie nel profilo: {len(data.get('pairs', []))}"
+            ),
+        )
+        self.report(
+            {'INFO'},
+            _translate_report_text(f"Profilo JSON importato: {self.filepath}"),
+        )
+        return {'FINISHED'}
 
 
 # =============================================================================

@@ -267,19 +267,26 @@ def _bake_backup_rows(arm_obj, pose_bones):
     """Righe di backup dei constraint generati che stanno per essere rimossi.
 
     Stesso schema dell'export JSON (e del backup REPLACE), con il marcatore
-    ``generato`` e il timestamp di rilevazione.
+    ``generato`` e il timestamp di rilevazione. La sorgente si legge dal
+    registro (l'osso logico della coppia, es. ``MCH_a``) invece che dal
+    subtarget del constraint, che con la compensazione degli assi di rest punta
+    all'helper ``ACTD_REST_*``: senza la voce di registro il ripristino non
+    saprebbe piu' quale osso ricreare.
     """
     rows = []
     stamp = datetime.now().isoformat(timespec="seconds")
     for pose_bone in pose_bones:
         for con in _find_all_generated(arm_obj, pose_bone):
             target = getattr(con, "target", None)
-            rows.append({
+            reg_entry = _registry_entry(arm_obj, pose_bone, con.name)
+            row = {
                 "armatura": arm_obj.name,
                 "osso": pose_bone.name,
                 "constraint": con.name,
                 "tipo": con.type,
-                "sorgente": getattr(con, "subtarget", ""),
+                "sorgente": (
+                    reg_entry.get("bone") or getattr(con, "subtarget", "")
+                ),
                 "target_object": target.name if target is not None else "",
                 "influenza": "%.3f" % con.influence,
                 "mix_mode": getattr(con, "mix_mode", ""),
@@ -291,7 +298,13 @@ def _bake_backup_rows(arm_obj, pose_bones):
                 "posizione": pose_bone.constraints.find(con.name),
                 "generato": True,
                 "timestamp": stamp,
-            })
+            }
+            # Solo le voci agganciate a un helper portano i campi dell'helper:
+            # il ripristino ricrea l'osso e ripunta il subtarget.
+            if reg_entry.get("helper_bone"):
+                row["helper_bone"] = reg_entry["helper_bone"]
+                row["helper_obj"] = reg_entry.get("helper_obj", "")
+            rows.append(row)
     return rows
 
 
@@ -374,11 +387,28 @@ def _bake_esegui_interno(context, arm_obj, pose_bones, frame_start, frame_end,
                 "(keyframe comunque creati)."
             )
         else:
+            # Il registro va letto PRIMA di rimuovere: le voci sono l'ultima
+            # memoria degli helper di rest agganciati ai constraint generati.
+            reg = _read_registry(arm_obj)
+            removed_helpers = set()
             for pose_bone in pose_bones:
+                entries = reg.get(pose_bone.name)
                 for con in _find_all_generated(arm_obj, pose_bone):
+                    entry = (
+                        entries.get(con.name, {})
+                        if isinstance(entries, dict) else {}
+                    )
+                    if isinstance(entry, dict) and entry.get("helper_bone"):
+                        removed_helpers.add(
+                            (entry.get("helper_obj") or arm_obj.name,
+                             entry["helper_bone"])
+                        )
                     _forget_generated(arm_obj, pose_bone, con.name)
                     pose_bone.constraints.remove(con)
                     rimossi += 1
+            if removed_helpers:
+                # Gli helper si tolgono solo se nessun altro li referenzia.
+                _cleanup_unreferenced_rest_helpers(removed_helpers)
 
     return {
         "ossa": len(pose_bones),

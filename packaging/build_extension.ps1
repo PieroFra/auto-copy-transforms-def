@@ -29,30 +29,38 @@ if (-not (Test-Path -LiteralPath $pkg -PathType Container)) {
     throw "Pacchetto generato non trovato: $pkg (eseguire: python packaging/build_package.py build)"
 }
 
-New-Item -ItemType Directory -Path $stage -Force | Out-Null
 New-Item -ItemType Directory -Path $dist -Force | Out-Null
 
-# Tutta la radice del pacchetto generato va nello stage (10 file .py).
-Copy-Item -Path (Join-Path $pkg '*') -Destination $stage
-Copy-Item -LiteralPath (Join-Path $root 'LICENSE') `
-    -Destination (Join-Path $stage 'LICENSE.txt')
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'blender_manifest.toml') `
-    -Destination $stage
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.txt') `
-    -Destination $stage
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.it.txt') `
-    -Destination $stage
+# Lo stage vive in %TEMP%: try/finally garantisce la pulizia anche quando la
+# build o la validazione falliscono e lo script esce per throw.
+try {
+    New-Item -ItemType Directory -Path $stage -Force | Out-Null
 
-Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
-& $Blender --background --factory-startup --command extension build `
-    --source-dir $stage --output-filepath $zip
-if ($LASTEXITCODE -ne 0) {
-    throw "Build dell'estensione fallita."
+    # Tutta la radice del pacchetto generato va nello stage (10 file .py).
+    Copy-Item -Path (Join-Path $pkg '*') -Destination $stage
+    Copy-Item -LiteralPath (Join-Path $root 'LICENSE') `
+        -Destination (Join-Path $stage 'LICENSE.txt')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'blender_manifest.toml') `
+        -Destination $stage
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.txt') `
+        -Destination $stage
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.it.txt') `
+        -Destination $stage
+
+    Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+    & $Blender --background --factory-startup --command extension build `
+        --source-dir $stage --output-filepath $zip
+    if ($LASTEXITCODE -ne 0) {
+        throw "Build dell'estensione fallita."
+    }
+
+    & $Blender --background --factory-startup --command extension validate $zip
+    if ($LASTEXITCODE -ne 0) {
+        throw "Validazione dell'estensione fallita."
+    }
 }
-
-& $Blender --background --factory-startup --command extension validate $zip
-if ($LASTEXITCODE -ne 0) {
-    throw "Validazione dell'estensione fallita."
+finally {
+    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 Write-Host "Estensione creata: $zip"

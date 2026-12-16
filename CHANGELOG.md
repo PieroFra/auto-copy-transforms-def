@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Repository: <https://github.com/PieroFra/auto-copy-transforms-def>
 - License: [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html)
 
+## [1.7.0] - 2026-12-16
+
+### Added
+
+- Ecosystem alias mapping profiles (`actd_tokens.py`, `actd_properties.py`): the new `mapping_profile` setting names the bone convention of the rig and resolves each pair in three stages, an explicit table from JSON first, then the normalized key, then the canonical key. Values are `NONE` (default: the 1.6.x token/regex mapping is untouched), `AUTO` (detects the convention from the rig), `MIXAMO` (`mixamorig:*`), `UE5_MANNEQUIN`, `RIGIFY_DEF` (`DEF-*`), `VRM_BIP` (`J_Bip_*`) and `AUTO_RIG_PRO` (`DEF_*`).
+- Mapping profile import/export (`actd.export_mapping_profile`, `actd.import_mapping_profile`): a profile travels as a schema-1 JSON pair table, written by `serialize_mapping_profile` and read back by `parse_mapping_profile_json`, which validates the payload before anything touches the settings and ignores unknown keys, so an older file still loads. Importing a table while the profile is `NONE` switches `mapping_profile` to the matching ecosystem instead of silently discarding the pairs.
+- Rest-axis alignment compensation (`actd_properties.py`, `actd_operators.py`, `actd_registry.py`): with `compensate_rest_offset` on (off by default, it adds bones to the rig), pairs whose rest orientation differs get a hidden helper bone `ACTD_REST_<dst_bone>` on the source armature, so the constraint copies in the destination's rest axes instead of inheriting the source roll. Names are cut to 63 UTF-8 bytes without splitting a multi-byte character and carry an `_01`, `_02` suffix when occupied, so regenerating constraints never accumulates bones. Every helper of the run is created in a single Edit Mode transition, and the helpers live in the hidden `ACTD_HELPERS` bone collection.
+
+### Changed
+
+- Helper lifecycle: `ACTD_REST_` bones are dropped when the constraint is regenerated (`UPDATE`), replaced (`REPLACE`), removed by `actd.remove_generated`, dropped from the registry by `actd.clean_registry` through `_prune_registry`, or removed by `actd.bake_generated` in `'REMOVE'` mode. `_cleanup_unreferenced_rest_helpers` only touches bones with the `ACTD_REST_` prefix that no constraint and no registry entry references, restores the active object and its mode afterwards, and removes the `ACTD_HELPERS` collection once it is empty. `actd.convert_to_manual` keeps the helpers, because the constraint it converts still needs them, and `actd_bake.py` never compensates a second time: it bakes the evaluated matrices with the helper already in the constraint chain.
+- Packaging (`packaging/build_extension.ps1`): the temporary `$stage` folder is now created, filled, built and validated inside `try`, with a `finally` that removes it, so a failed build or validation no longer leaves `actd_ext_build_*` folders in `%TEMP%`.
+- Gate 2 (`tools/scripts/run_gates.ps1`) passes `-MaxDiffLines 2000` to `gate.ps1`, so a legitimate multi-module diff is not rejected by the 600-line threshold tuned for single-module work.
+
 ## [1.6.1] - 2026-12-14
 
 ### Fixed

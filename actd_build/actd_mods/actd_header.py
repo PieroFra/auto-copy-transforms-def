@@ -33,6 +33,9 @@ import csv
 import difflib
 import json
 import math
+# mathutils serve agli helper di rest (actd_registry); qui si importa una volta
+# sola per tutto il pacchetto, nello spazio dei nomi condiviso dei moduli.
+import mathutils
 import os
 import re
 import textwrap
@@ -58,7 +61,7 @@ from bpy.types import Operator, Panel, PropertyGroup, UIList
 bl_info = {
     "name": "Auto Copy Transforms DEF",
     "author": "Pierfrancesco Diodato",
-    "version": (1, 6, 1),
+    "version": (1, 7, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Auto Copy Transforms",
     "description": (

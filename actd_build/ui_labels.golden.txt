@@ -13,6 +13,7 @@ Collection destinazione
 Collection destinazione
 Collection sorgente
 Collection sorgente
+Compensa assi rest
 Conferma rimozione manuali
 Constraint esistenti
 Constraint generati
@@ -25,6 +26,7 @@ Dopo il bake
 Esistenti
 Esporta CSV
 Esporta JSON
+Esporta profilo
 Evita duplicati
 Filtra per bone collection
 Filtro bone collection
@@ -32,6 +34,7 @@ Frame fine
 Frame inizio
 Il mix cambia il risultato: verifica in viewport
 Impara da constraint
+Importa profilo
 Indovina prefissi
 Influenza
 Informazioni / README
@@ -50,6 +53,7 @@ Prepara all'export
 Preparazione rapida
 Preset
 Preset destinazione:
+Profilo
 Pulisci registro
 Range frame personalizzato
 README

@@ -44,6 +44,10 @@ _classes = (
     ACTD_OT_export_csv,
     ACTD_OT_export_json,
     ACTD_OT_show_info,
+    # v1.7.0: operatori del profilo di mappatura JSON, registrati subito prima
+    # dei pannelli (ACTD_PT_advanced resta agganciato a ACTD_PT_main).
+    ACTD_OT_export_mapping_profile,
+    ACTD_OT_import_mapping_profile,
     ACTD_PT_main,
     ACTD_PT_advanced,
     ACTD_PT_maintenance,

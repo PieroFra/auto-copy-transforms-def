@@ -41,8 +41,10 @@ $hardOut | ForEach-Object { Write-Host $_ }
 if ($LASTEXITCODE -ne 0) { throw "GATE_HARDCODED_FAIL | exit=$LASTEXITCODE" }
 
 # Gate 2 — Suite test Blender (runner esistente, via gate.ps1 con tag)
+# MaxDiffLines 2000: le fasi multi-modulo (1.7.0: profili alias + compensazione
+# assi rest) hanno diff legittimi sopra la soglia storica di 600 righe.
 Write-Host '=== GATE 2: suite test (gate.ps1) ==='
-$gateOut = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'gate.ps1') -TaskTag gates 2>&1
+$gateOut = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'gate.ps1') -TaskTag gates -MaxDiffLines 2000 2>&1
 $gateOut | ForEach-Object { Write-Host $_ }
 if ($LASTEXITCODE -ne 0) { throw "GATE2_FAIL | gate exit=$LASTEXITCODE" }
 

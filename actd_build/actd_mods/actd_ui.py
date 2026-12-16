@@ -38,6 +38,12 @@ class ACTD_PT_main(Panel):
         # ---------------- Token di mappatura ----------------
         box = layout.box()
         box.label(text="Token di mappatura", icon='SORTALPHA')
+        # Profilo di mappatura per ecosistemi (v1.7.0): menu in cima al box e
+        # due pulsanti affiancati per la tabella di coppie in JSON.
+        box.prop(settings, "mapping_profile", text="Profilo")
+        prof_row = box.row(align=True)
+        prof_row.operator("actd.export_mapping_profile", text="Esporta profilo", icon='EXPORT')
+        prof_row.operator("actd.import_mapping_profile", text="Importa profilo", icon='IMPORT')
 
         box.label(text="Sorgente (Target)")
         row = box.row(align=True)
@@ -112,6 +118,9 @@ class ACTD_PT_main(Panel):
         col.prop(settings, "target_space", text="Src")
         col.prop(settings, "owner_space", text="Dest")
         col.prop(settings, "resolve_ambiguous", text="Risolvi ambiguità")
+        # Compensazione degli assi di rest: crea ossa helper nascoste
+        # sull'armatura, quindi resta spenta di default.
+        col.prop(settings, "compensate_rest_offset", text="Compensa assi rest")
 
         # Filtro bone collection, opzioni avanzate e pattern sono diventati il
         # pannello figlio "Avanzate": qui restano solo i pulitori dei constraint

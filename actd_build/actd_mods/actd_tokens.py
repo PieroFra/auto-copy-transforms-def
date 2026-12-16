@@ -82,6 +82,19 @@ STACK_POSITION_ITEMS = [
     ('BEFORE_IK', "Prima del primo IK", "Lo inserisce subito prima del primo constraint IK"),
 ]
 
+# Profili di mappatura per ecosistemi (v1.7.0). 'NONE' resta il default: la
+# mappatura storica a token/regex non cambia. Gli altri valori attivano la
+# risoluzione a tre stadi (JSON esplicito, chiave normalizzata, chiave canonica).
+MAPPING_PROFILE_ITEMS = [
+    ('NONE', "Standard (Token/Regex)", "Mappatura standard basata su token e regex"),
+    ('AUTO', "Auto-Detect Ecosystem", "Riconosce automaticamente la convenzione del rig"),
+    ('MIXAMO', "Mixamo", "Convenzione Mixamo (mixamorig:*)"),
+    ('UE5_MANNEQUIN', "UE5 Mannequin", "Convenzione Unreal Engine 5 Mannequin"),
+    ('RIGIFY_DEF', "Rigify DEF", "Convenzione Rigify DEF-*"),
+    ('VRM_BIP', "VRM / VRM-Bip", "Convenzione VRM / VRoid (J_Bip_*)"),
+    ('AUTO_RIG_PRO', "Auto-Rig Pro", "Convenzione Auto-Rig Pro (DEF_*)"),
+]
+
 # Stato delle righe di mappatura: etichetta sorgente in italiano e icona.
 # La traduzione avviene al momento del disegno (vedi `_mapping_row_data`), così
 # la lista segue la lingua dell'interfaccia senza duplicare le tabelle.
@@ -328,6 +341,363 @@ def _side_compatible(src_side, dst_side) -> bool:
     return src_side == dst_side
 
 
+# =============================================================================
+#  MAPPATURA PER ECOSISTEMI (v1.7.0)
+# =============================================================================
+
+# Profili che descrivono una convenzione di rig. 'NONE' (token/regex) e 'AUTO'
+# (riconoscimento automatico) restano fuori: non sono ecosistemi.
+_ECOSYSTEM_PROFILES = (
+    'MIXAMO',
+    'UE5_MANNEQUIN',
+    'RIGIFY_DEF',
+    'VRM_BIP',
+    'AUTO_RIG_PRO',
+)
+
+# Chiavi canoniche -> alias per ecosistema. I token sono gia' puliti (minuscoli,
+# senza separatori ne' marcatori di lato) perche' il confronto avviene su
+# `_clean(nome)`: "DEF-upper_arm.L" cerca "upperarm". La tabella e' incorporata
+# nel modulo, quindi la mappatura non tocca il disco.
+# Nota su Rigify: 'spine' e' il primo osso della catena, cioe' le anche, mentre
+# 'spine.001' e' la vera spina dorsale; 'spine.004' e' il collo e 'spine.005'/
+# 'spine.006' sono la testa.
+_ECOSYSTEM_ALIASES = {
+    'hips': {
+        'MIXAMO': ('hips',),
+        'UE5_MANNEQUIN': ('pelvis',),
+        'RIGIFY_DEF': ('spine', 'hips'),
+        'VRM_BIP': ('hips',),
+        'AUTO_RIG_PRO': ('pelvis', 'rootmaster'),
+    },
+    'spine': {
+        'MIXAMO': ('spine',),
+        'UE5_MANNEQUIN': ('spine01',),
+        'RIGIFY_DEF': ('spine001',),
+        'VRM_BIP': ('spine',),
+        'AUTO_RIG_PRO': ('spine', 'spine01'),
+    },
+    'spine1': {
+        'MIXAMO': ('spine1',),
+        'UE5_MANNEQUIN': ('spine02',),
+        'RIGIFY_DEF': ('spine002',),
+        'AUTO_RIG_PRO': ('spine02',),
+    },
+    'spine2': {
+        'MIXAMO': ('spine2',),
+        'UE5_MANNEQUIN': ('spine03',),
+        'RIGIFY_DEF': ('spine003',),
+        'VRM_BIP': ('upperchest',),
+        'AUTO_RIG_PRO': ('spine03',),
+    },
+    'chest': {
+        'UE5_MANNEQUIN': ('spine04', 'spine05'),
+        'RIGIFY_DEF': ('chest',),
+        'VRM_BIP': ('chest',),
+        'AUTO_RIG_PRO': ('chest',),
+    },
+    'neck': {
+        'MIXAMO': ('neck',),
+        'UE5_MANNEQUIN': ('neck01', 'neck02'),
+        'RIGIFY_DEF': ('neck', 'spine004'),
+        'VRM_BIP': ('neck',),
+        'AUTO_RIG_PRO': ('neck',),
+    },
+    'head': {
+        'MIXAMO': ('head',),
+        'UE5_MANNEQUIN': ('head',),
+        'RIGIFY_DEF': ('head', 'spine005', 'spine006'),
+        'VRM_BIP': ('head',),
+        'AUTO_RIG_PRO': ('head',),
+    },
+    'shoulder': {
+        'MIXAMO': ('shoulder',),
+        'UE5_MANNEQUIN': ('clavicle',),
+        'RIGIFY_DEF': ('shoulder',),
+        'VRM_BIP': ('shoulder',),
+        'AUTO_RIG_PRO': ('shoulder',),
+    },
+    'upper_arm': {
+        'MIXAMO': ('arm',),
+        'UE5_MANNEQUIN': ('upperarm',),
+        'RIGIFY_DEF': ('upperarm',),
+        'VRM_BIP': ('upperarm',),
+        'AUTO_RIG_PRO': ('upperarm',),
+    },
+    'forearm': {
+        'MIXAMO': ('forearm',),
+        'UE5_MANNEQUIN': ('lowerarm',),
+        'RIGIFY_DEF': ('forearm',),
+        'VRM_BIP': ('lowerarm',),
+        'AUTO_RIG_PRO': ('forearm',),
+    },
+    'hand': {
+        'MIXAMO': ('hand',),
+        'UE5_MANNEQUIN': ('hand',),
+        'RIGIFY_DEF': ('hand',),
+        'VRM_BIP': ('hand',),
+        'AUTO_RIG_PRO': ('hand',),
+    },
+    'thigh': {
+        'MIXAMO': ('upleg',),
+        'UE5_MANNEQUIN': ('thigh',),
+        'RIGIFY_DEF': ('thigh',),
+        'VRM_BIP': ('upperleg',),
+        'AUTO_RIG_PRO': ('leg', 'thigh'),
+    },
+    'shin': {
+        'MIXAMO': ('leg',),
+        'UE5_MANNEQUIN': ('calf',),
+        'RIGIFY_DEF': ('shin',),
+        'VRM_BIP': ('lowerleg',),
+        'AUTO_RIG_PRO': ('foreleg', 'shin'),
+    },
+    'foot': {
+        'MIXAMO': ('foot',),
+        'UE5_MANNEQUIN': ('foot',),
+        'RIGIFY_DEF': ('foot',),
+        'VRM_BIP': ('foot',),
+        'AUTO_RIG_PRO': ('foot',),
+    },
+    'toe': {
+        'MIXAMO': ('toebase',),
+        'UE5_MANNEQUIN': ('ball',),
+        'RIGIFY_DEF': ('toe',),
+        'VRM_BIP': ('toebase',),
+        'AUTO_RIG_PRO': ('toe', 'toes'),
+    },
+    'thumb_01': {
+        'MIXAMO': ('handthumb1',), 'UE5_MANNEQUIN': ('thumb01',),
+        'RIGIFY_DEF': ('thumb01',), 'VRM_BIP': ('thumb1',),
+        'AUTO_RIG_PRO': ('thumb01',),
+    },
+    'thumb_02': {
+        'MIXAMO': ('handthumb2',), 'UE5_MANNEQUIN': ('thumb02',),
+        'RIGIFY_DEF': ('thumb02',), 'VRM_BIP': ('thumb2',),
+        'AUTO_RIG_PRO': ('thumb02',),
+    },
+    'thumb_03': {
+        'MIXAMO': ('handthumb3',), 'UE5_MANNEQUIN': ('thumb03',),
+        'RIGIFY_DEF': ('thumb03',), 'VRM_BIP': ('thumb3',),
+        'AUTO_RIG_PRO': ('thumb03',),
+    },
+    'index_01': {
+        'MIXAMO': ('handindex1',), 'UE5_MANNEQUIN': ('index01',),
+        'RIGIFY_DEF': ('findex01',), 'VRM_BIP': ('index1',),
+        'AUTO_RIG_PRO': ('index01',),
+    },
+    'index_02': {
+        'MIXAMO': ('handindex2',), 'UE5_MANNEQUIN': ('index02',),
+        'RIGIFY_DEF': ('findex02',), 'VRM_BIP': ('index2',),
+        'AUTO_RIG_PRO': ('index02',),
+    },
+    'index_03': {
+        'MIXAMO': ('handindex3',), 'UE5_MANNEQUIN': ('index03',),
+        'RIGIFY_DEF': ('findex03',), 'VRM_BIP': ('index3',),
+        'AUTO_RIG_PRO': ('index03',),
+    },
+    'middle_01': {
+        'MIXAMO': ('handmiddle1',), 'UE5_MANNEQUIN': ('middle01',),
+        'RIGIFY_DEF': ('fmiddle01',), 'VRM_BIP': ('middle1',),
+        'AUTO_RIG_PRO': ('middle01',),
+    },
+    'middle_02': {
+        'MIXAMO': ('handmiddle2',), 'UE5_MANNEQUIN': ('middle02',),
+        'RIGIFY_DEF': ('fmiddle02',), 'VRM_BIP': ('middle2',),
+        'AUTO_RIG_PRO': ('middle02',),
+    },
+    'middle_03': {
+        'MIXAMO': ('handmiddle3',), 'UE5_MANNEQUIN': ('middle03',),
+        'RIGIFY_DEF': ('fmiddle03',), 'VRM_BIP': ('middle3',),
+        'AUTO_RIG_PRO': ('middle03',),
+    },
+    'ring_01': {
+        'MIXAMO': ('handring1',), 'UE5_MANNEQUIN': ('ring01',),
+        'RIGIFY_DEF': ('fring01',), 'VRM_BIP': ('ring1',),
+        'AUTO_RIG_PRO': ('ring01',),
+    },
+    'ring_02': {
+        'MIXAMO': ('handring2',), 'UE5_MANNEQUIN': ('ring02',),
+        'RIGIFY_DEF': ('fring02',), 'VRM_BIP': ('ring2',),
+        'AUTO_RIG_PRO': ('ring02',),
+    },
+    'ring_03': {
+        'MIXAMO': ('handring3',), 'UE5_MANNEQUIN': ('ring03',),
+        'RIGIFY_DEF': ('fring03',), 'VRM_BIP': ('ring3',),
+        'AUTO_RIG_PRO': ('ring03',),
+    },
+    'pinky_01': {
+        'MIXAMO': ('handpinky1',), 'UE5_MANNEQUIN': ('pinky01',),
+        'RIGIFY_DEF': ('fpinky01',), 'VRM_BIP': ('little1',),
+        'AUTO_RIG_PRO': ('pinky01',),
+    },
+    'pinky_02': {
+        'MIXAMO': ('handpinky2',), 'UE5_MANNEQUIN': ('pinky02',),
+        'RIGIFY_DEF': ('fpinky02',), 'VRM_BIP': ('little2',),
+        'AUTO_RIG_PRO': ('pinky02',),
+    },
+    'pinky_03': {
+        'MIXAMO': ('handpinky3',), 'UE5_MANNEQUIN': ('pinky03',),
+        'RIGIFY_DEF': ('fpinky03',), 'VRM_BIP': ('little3',),
+        'AUTO_RIG_PRO': ('pinky03',),
+    },
+}
+
+# Prefissi di ecosistema tolti prima della ricerca della chiave canonica.
+_ECOSYSTEM_PREFIXES = (
+    'mixamorig:', 'mixamorig_',
+    'j_bip_c_', 'j_bip_l_', 'j_bip_r_', 'j_bip_',
+    'def-', 'def_', 'org-', 'org_', 'mch-', 'mch_', 'c_',
+)
+
+# Marcatori di lato tra separatori: "_L", ".R", "-l". La lettera deve stare tra
+# due separatori (o all'inizio/fine), cosi' "Leg", "LowerArm", "Clavicle",
+# "Pelvis", "Little" e "Middle" non vengono scambiati per ossa di sinistra.
+_ECOSYSTEM_SIDE_RX = re.compile(r'(?:^|[._\- ])([LR])(?=[._\- ]|$)', re.IGNORECASE)
+
+
+def _detect_ecosystem(name):
+    """Riconosce l'ecosistema dal nome osso; '' se il prefisso non basta.
+
+    Con il profilo 'AUTO' l'esito affina solo la ricerca: la tabella unita
+    resta il ripiego, quindi '' non e' un errore.
+    """
+    low = (name or "").strip().lower()
+    if not low:
+        return ''
+    if low.startswith('mixamorig'):
+        return 'MIXAMO'
+    if low.startswith('j_bip_'):
+        return 'VRM_BIP'
+    if low.startswith('def-'):
+        return 'RIGIFY_DEF'
+    if low.startswith(('def_', 'rootmaster')):
+        return 'AUTO_RIG_PRO'
+    if low.startswith(('clavicle', 'pelvis')):
+        return 'UE5_MANNEQUIN'
+    if low.startswith(('upperleg', 'lowerleg', 'upperchest')):
+        return 'VRM_BIP'
+    if low.startswith(('upleg', 'toebase')):
+        return 'MIXAMO'
+    return ''
+
+
+def _build_alias_to_canonical():
+    """Tabelle alias -> chiave canonica, una per profilo piu' il fallback unito.
+
+    Nel profilo vincono gli alias dell'ecosistema e poi le chiavi canoniche
+    dirette: cosi' in Rigify "spine" resta l'osso delle anche e non viene
+    riscritto dal nome canonico. Nel fallback unito l'ordine e' invertito: le
+    chiavi canoniche dirette vincono e gli alias si aggiungono solo dove non c'e'
+    conflitto. Dove gli ecosistemi si contraddicono vince il primo profilo di
+    `_ECOSYSTEM_PROFILES` ("leg" e' lo stinco in Mixamo e la coscia in Auto-Rig
+    Pro: con il profilo 'AUTO' vale Mixamo).
+    """
+    tabelle = {}
+    for profilo in _ECOSYSTEM_PROFILES:
+        tabella = {}
+        for canonico, per_profilo in _ECOSYSTEM_ALIASES.items():
+            for alias in per_profilo.get(profilo, ()):
+                tabella.setdefault(alias, canonico)
+        for canonico in _ECOSYSTEM_ALIASES:
+            tabella.setdefault(_clean(canonico), canonico)
+        tabelle[profilo] = tabella
+
+    unito = {}
+    for canonico in _ECOSYSTEM_ALIASES:
+        unito.setdefault(_clean(canonico), canonico)
+    for profilo in _ECOSYSTEM_PROFILES:
+        for alias, canonico in tabelle[profilo].items():
+            unito.setdefault(alias, canonico)
+    tabelle['AUTO'] = unito
+    return tabelle
+
+
+_ALIAS_TO_CANONICAL = _build_alias_to_canonical()
+
+
+def _ecosystem_core_and_side(name, profile='AUTO'):
+    """Estrae (chiave canonica, lato) da un nome in convenzione ecosistema.
+
+    Toglie i marcatori di lato (Left/Right, J_Bip_L/J_Bip_R, ".L", "_r", "_L_")
+    e i prefissi di ecosistema, poi cerca la chiave canonica nella tabella del
+    profilo e, in mancanza, in quella unita. Ritorna ("", lato) quando il nome
+    non appartiene a nessun ecosistema noto: il chiamante decide il ripiego.
+    """
+    if not name:
+        return "", None
+
+    base = name.strip()
+    side = None
+
+    # 1) Convenzione VRM: la lettera dopo J_Bip_ e' il lato (C = centro).
+    low = base.lower()
+    if low.startswith('j_bip_l_'):
+        side, base = 'L', base[8:]
+    elif low.startswith('j_bip_r_'):
+        side, base = 'R', base[8:]
+    elif low.startswith('j_bip_c_'):
+        base = base[8:]
+
+    # 2) Prefissi di ecosistema, anche annidati ("c_DEF-spine").
+    tolto = True
+    while tolto:
+        tolto = False
+        low = base.lower()
+        for prefisso in _ECOSYSTEM_PREFIXES:
+            if low.startswith(prefisso):
+                base = base[len(prefisso):]
+                tolto = True
+                break
+
+    # 3) Forma verbale: "Left"/"Right" all'inizio del nome
+    #    ("mixamorig:LeftForeArm", "Left_Hand").
+    low = base.lower()
+    for parola, lettera in (('left', 'L'), ('right', 'R')):
+        if low.startswith(parola):
+            resto = base[len(parola):]
+            # Solo prefisso vero: "LeftHand" o "Left_Hand", non una parola che
+            # inizia per "left" e continua in minuscolo.
+            if not resto or resto[0] in _SEPARATORS or resto[0].isupper():
+                base = resto.lstrip(_SEPARATORS)
+                if side is None:
+                    side = lettera
+            break
+
+    # 4) Marcatori con separatore ("Hand.L", "hand_l", "Arm-L") e camelCase
+    #    finale ("HandL"), gia' gestito da `_split_side`.
+    if side is None:
+        trovato = _ECOSYSTEM_SIDE_RX.search(base)
+        if trovato:
+            side = trovato.group(1).upper()
+            base = (base[:trovato.start(1)] + base[trovato.end(1):]).strip(_SEPARATORS)
+        else:
+            resto, lato, c_e_lato = _split_side(base)
+            if c_e_lato:
+                side, base = lato, resto
+
+    chiave = _clean(base)
+    if not chiave:
+        return "", side
+
+    # 5) Ricerca nella tabella dell'ecosistema rilevato dal nome (es. DEF-* ->
+    #    RIGIFY_DEF anche quando il profilo scelto e' MIXAMO), poi del profilo
+    #    selezionato, poi del fallback unito.
+    ordine = []
+    rilevato = _detect_ecosystem(name)
+    if rilevato:
+        ordine.append(rilevato)
+    if profile in _ECOSYSTEM_PROFILES and profile not in ordine:
+        ordine.append(profile)
+    ordine.append('AUTO')
+
+    for nome_tabella in ordine:
+        canonico = _ALIAS_TO_CANONICAL.get(nome_tabella, {}).get(chiave)
+        if canonico:
+            return canonico, side
+    return "", side
+
+
 def _float_close(a, b, tol=_INFLUENCE_TOL) -> bool:
     try:
         return abs(float(a) - float(b)) <= tol
@@ -542,6 +912,11 @@ def _matrix_axes_diff(mat_a, mat_b):
         quat_b = mat_b.to_quaternion()
     except (AttributeError, ValueError):
         return 0.0
+    # Doppia copertura dei quaternioni: q e -q descrivono la stessa rotazione,
+    # ma rotation_difference su segni opposti restituisce 360° invece di 0°.
+    # Il segno va allineato prima del confronto.
+    if quat_a.dot(quat_b) < 0.0:
+        quat_b = -quat_b
     delta = quat_a.rotation_difference(quat_b).angle
     return math.degrees(abs(delta))
 
@@ -787,8 +1162,245 @@ def _store_diagnostics(settings, findings):
     settings.diagnostic_report = _diagnostic_report_text(findings)
 
 
+def serialize_mapping_profile(arm_obj, settings, results):
+    """Serializza la mappatura corrente in un profilo JSON (schema 1).
+
+    Contiene solo le coppie risolte: le righe ambigue o senza match non sono
+    una mappatura e non vanno salvate. `armature` e' un riferimento leggibile,
+    non un legame: il file resta valido anche su un'altra scena.
+    """
+    return {
+        "schema_version": 1,
+        "profile": getattr(settings, "mapping_profile", "NONE"),
+        "armature": arm_obj.name if arm_obj else "",
+        "pairs": [
+            {"source": r.source, "dest": r.dest}
+            for r in results
+            if r.status in ("match", "resolved")
+        ],
+    }
+
+
+def parse_mapping_profile_json(text):
+    """Legge e valida un profilo JSON di mappatura (schema 1).
+
+    Ritorna {'schema_version': 1, 'profile': <id>, 'pairs': [{'source', 'dest'}]}.
+    Il profilo sconosciuto degrada ad 'AUTO' invece di bloccare l'import; le
+    coppie incomplete vengono scartate. Solleva ValueError su JSON illeggibile o
+    schema non valido: chi chiama decide se ignorare l'errore.
+    """
+    if not text or not str(text).strip():
+        raise ValueError("Profilo JSON vuoto.")
+
+    try:
+        dati = json.loads(text)
+    except (TypeError, ValueError) as errore:
+        raise ValueError(f"JSON non valido: {errore}")
+
+    if not isinstance(dati, dict):
+        raise ValueError("Il profilo JSON deve essere un oggetto.")
+
+    versione = dati.get("schema_version")
+    if isinstance(versione, bool) or not isinstance(versione, int) or versione != 1:
+        raise ValueError("schema_version non supportato: atteso 1.")
+
+    profilo = dati.get("profile", "AUTO")
+    if not isinstance(profilo, str):
+        raise ValueError("Il campo 'profile' deve essere una stringa.")
+    if profilo not in {voce[0] for voce in MAPPING_PROFILE_ITEMS}:
+        profilo = 'AUTO'
+
+    coppie = dati.get("pairs", [])
+    grezze = []
+    if isinstance(coppie, dict):
+        grezze = [{"source": s, "dest": d} for s, d in coppie.items()]
+    elif isinstance(coppie, list):
+        for voce in coppie:
+            if not isinstance(voce, dict):
+                raise ValueError("Ogni coppia deve essere un oggetto {source, dest}.")
+            grezze.append({
+                "source": voce.get("source", ""),
+                "dest": voce.get("dest", ""),
+            })
+    else:
+        raise ValueError("Il campo 'pairs' deve essere una lista o un oggetto.")
+
+    normalizzate = []
+    for coppia in grezze:
+        sorgente = str(coppia.get("source", "") or "").strip()
+        destinazione = str(coppia.get("dest", "") or "").strip()
+        if sorgente and destinazione:
+            normalizzate.append({"source": sorgente, "dest": destinazione})
+
+    return {
+        "schema_version": 1,
+        "profile": profilo,
+        "pairs": normalizzate,
+    }
+
+
+def _compute_mapping_ecosystem(arm_obj, settings, src_obj, src_bones, src_names,
+                               dst_names, src_norm, dst_norm, profile, raw_json):
+    """Mappatura a tre stadi, usata quando un profilo ecosistema e' attivo.
+
+    Stadio 1 - coppie esplicite del JSON: vincono su ogni euristica.
+    Stadio 2 - chiave normalizzata esatta (token/regex, come il percorso storico).
+    Stadio 3 - chiave canonica dell'ecosistema (Mixamo, UE5, Rigify, VRM, ARP).
+    I filtri di collection/deform valgono in tutti e tre gli stadi; regole di
+    lato, risoluzione delle ambiguita' e conflitti simmetrici sono quelli del
+    percorso storico, cosi' l'anteprima si legge allo stesso modo.
+    """
+    same_armature = (src_obj is arm_obj)
+
+    # Candidati dopo i filtri: una sorgente filtrata non produce righe, una
+    # destinazione filtrata non puo' essere scelta.
+    src_ok = []
+    for nome in src_names:
+        osso = src_bones.get(nome)
+        if osso is not None and not _bone_passes_filters(
+            osso, src_obj.data, settings, is_source=True
+        ):
+            continue
+        src_ok.append(nome)
+
+    dst_ok = []
+    for nome in dst_names:
+        osso = arm_obj.data.bones.get(nome)
+        if osso is not None and not _bone_passes_filters(
+            osso, arm_obj.data, settings, is_source=False
+        ):
+            continue
+        dst_ok.append(nome)
+
+    risultati = {}
+    usate = set()
+    assegnazioni = {}
+
+    def _registra(sorgente, destinazione, stato, nota=""):
+        risultati[sorgente] = MappingResult(sorgente, destinazione, stato, nota)
+        if stato in ('match', 'resolved') and destinazione:
+            usate.add(destinazione)
+            assegnazioni.setdefault(destinazione, []).append(sorgente)
+
+    def _scegli(sorgente, candidati, side):
+        """Assegna il candidato migliore con le regole del percorso storico."""
+        if not candidati:
+            return False
+        if len(candidati) == 1:
+            _registra(sorgente, candidati[0][0], 'match')
+            return True
+        nota = "Candidati: " + ", ".join(c[0] for c in candidati)
+        if getattr(settings, "resolve_ambiguous", False):
+            # Preferisce chi ha lo stesso side esplicito, poi il nome piu' corto
+            ordinati = sorted(
+                candidati,
+                key=lambda c: (0 if (side and c[1] == side) else 1, len(c[0]), c[0]),
+            )
+            _registra(sorgente, ordinati[0][0], 'resolved', nota)
+        else:
+            _registra(sorgente, "", 'ambiguous', nota)
+        return True
+
+    # --- Stadio 1: coppie esplicite dal JSON -------------------------------
+    coppie = []
+    if raw_json:
+        try:
+            coppie = parse_mapping_profile_json(raw_json).get("pairs", [])
+        except ValueError:
+            # JSON invalido: si prosegue con gli altri stadi invece di fermarsi.
+            coppie = []
+    if coppie:
+        set_src = set(src_ok)
+        set_dst = set(dst_ok)
+        for coppia in coppie:
+            sorgente = coppia.get("source", "")
+            destinazione = coppia.get("dest", "")
+            if sorgente not in set_src or destinazione not in set_dst:
+                continue
+            if sorgente in risultati:
+                continue
+            # Sulla stessa armatura un osso non puo' copiare da se stesso.
+            if same_armature and sorgente == destinazione:
+                continue
+            _registra(sorgente, destinazione, 'match', "JSON profile")
+
+    # --- Stadio 2: chiave normalizzata esatta ------------------------------
+    usate_prima_st2 = set(usate)
+    dst_core_index = {}
+    for nome in dst_ok:
+        core, side = dst_norm.core(nome)
+        if core:
+            dst_core_index.setdefault(core, []).append((nome, side))
+
+    for sorgente in src_ok:
+        if sorgente in risultati:
+            continue
+        core, side = src_norm.core(sorgente)
+        if not core:
+            continue
+        candidati = [
+            (nome, side_dst)
+            for nome, side_dst in dst_core_index.get(core, [])
+            if nome not in usate_prima_st2
+            and not (same_armature and nome == sorgente)
+            and _side_compatible(side, side_dst)
+        ]
+        _scegli(sorgente, candidati, side)
+
+    # --- Stadio 3: chiave canonica dell'ecosistema -------------------------
+    usate_prima_st3 = set(usate)
+    dst_canon_index = {}
+    for nome in dst_ok:
+        chiave, side = _ecosystem_core_and_side(nome, profile)
+        if chiave:
+            dst_canon_index.setdefault(chiave, []).append((nome, side))
+
+    for sorgente in src_ok:
+        if sorgente in risultati:
+            continue
+        chiave, side = _ecosystem_core_and_side(sorgente, profile)
+        candidati = []
+        if chiave:
+            candidati = [
+                (nome, side_dst)
+                for nome, side_dst in dst_canon_index.get(chiave, [])
+                if nome not in usate_prima_st3
+                and not (same_armature and nome == sorgente)
+                and _side_compatible(side, side_dst)
+            ]
+        if not _scegli(sorgente, candidati, side):
+            _registra(sorgente, "", 'unmatched_src')
+
+    # Conflitti simmetrici: piu' sorgenti che puntano alla stessa destinazione
+    conflitti = {d: s for d, s in assegnazioni.items() if len(s) > 1}
+    for destinazione, sorgenti in conflitti.items():
+        for res in risultati.values():
+            if res.status in ('match', 'resolved') and res.dest == destinazione:
+                res.status = 'ambiguous'
+                res.dest = ""
+                res.note = (
+                    f"Destinazione '{destinazione}' contesa da: "
+                    + ", ".join(sorgenti)
+                )
+        usate.discard(destinazione)
+
+    results = [risultati[nome] for nome in src_ok if nome in risultati]
+
+    # Ossa destinazione rimaste senza sorgente
+    for nome in dst_names:
+        if nome not in usate:
+            results.append(MappingResult("", nome, 'unmatched_dst'))
+
+    return results
+
+
 def compute_mapping(arm_obj, settings):
-    """Calcola la mappatura sorgente -> destinazione."""
+    """Calcola la mappatura sorgente -> destinazione.
+
+    Con profilo 'NONE' e nessun JSON esplicito il percorso e' quello storico a
+    token/regex. Con un profilo ecosistema o una tabella JSON si passa alla
+    risoluzione a tre stadi di `_compute_mapping_ecosystem`.
+    """
     src_norm = _Normalizer(
         settings.source_token, settings.source_token_type,
         settings.custom_pattern, settings.use_regex,
@@ -821,6 +1433,25 @@ def compute_mapping(arm_obj, settings):
     else:
         src_names = [n for n in all_bone_names if src_norm.has_token(n)]
         dst_names = [n for n in all_bone_names if dst_norm.has_token(n)]
+
+    # Profilo di mappatura per ecosistemi (v1.7.0): con 'NONE' e nessun JSON
+    # esplicito non si tocca nulla del percorso storico.
+    profile = getattr(settings, "mapping_profile", "NONE") or "NONE"
+    raw_json = getattr(settings, "mapping_profile_json", "") or ""
+    if profile != 'NONE' or raw_json:
+        # Convenzioni diverse raramente condividono i token: un filtro che non
+        # trova nulla non deve azzerare la mappatura. Il ripiego su tutte le
+        # ossa vale solo tra armature separate, dove i nomi non possono
+        # auto-collidere.
+        if not same_armature:
+            if not src_names:
+                src_names = [b.name for b in src_bones]
+            if not dst_names:
+                dst_names = list(all_bone_names)
+        return _compute_mapping_ecosystem(
+            arm_obj, settings, src_obj, src_bones, src_names, dst_names,
+            src_norm, dst_norm, profile, raw_json,
+        )
 
     # Indice delle destinazioni per chiave di confronto
     dst_index = {}

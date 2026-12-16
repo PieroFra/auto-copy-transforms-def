@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "auto_copy_transforms_def"
-version = "1.6.1"
+version = "1.7.0"
 name = "Auto Copy Transforms DEF"
 tagline = "Batch bone constraints & cross-armature wiring, preview and bake"
 maintainer = "Pierfrancesco Diodato"
@@ -28,9 +28,12 @@ COPY_LOCATION, COPY_SCALE) on destination bones (DEF_, ORG_, ...) by mapping
 the names of source bones (MCH_), within one armature or across two armatures.
 
 Name mapping supports prefix/suffix tokens, LCS templates, and regular
-expressions. A live preview shows every pair before anything is applied, and
-pre-flight rig diagnostics flag missing targets, rest-orientation issues,
-drivers, and collection filters.
+expressions, plus ecosystem alias profiles (Mixamo, UE5 Mannequin, Rigify,
+VRM, Auto-Rig Pro) and JSON import/export of a mapping table. Rest-axis
+compensation aligns bones whose rest orientation differs, using hidden helper
+bones that are cleaned up with the constraints. A live preview shows every
+pair before anything is applied, and pre-flight rig diagnostics flag missing
+targets, rest-orientation issues, drivers, and collection filters.
 
 Every generated constraint is tracked in a reversible JSON registry stored on
 the armature: mute, unmute, convert to manual, clean, or remove them at any

@@ -302,6 +302,24 @@ _REPORT_PATTERNS = (
     (re.compile(r"^Candidati: (.+)$"), r"Candidates: \1"),
     (re.compile(r"^Destinazione '(.+)' contesa da: (.+)$"),
      r"Target '\1' contended by: \2"),
+    # Righe del profilo di mappatura JSON (v1.7.0): report di esportazione e
+    # importazione, piu' gli errori di scrittura e di lettura del file.
+    (re.compile(r"^Profilo JSON salvato in: (.+)$"),
+     r"JSON profile saved to: \1"),
+    (re.compile(r"^Coppie esportate: (\d+)$"), r"Exported pairs: \1"),
+    (re.compile(r"^Profilo importato da: (.+)$"),
+     r"Profile imported from: \1"),
+    (re.compile(r"^Coppie nel profilo: (\d+)$"), r"Pairs in profile: \1"),
+    (re.compile(r"^Nessun file di profilo selezionato\.$"),
+     r"No profile file selected."),
+    (re.compile(r"^Impossibile scrivere il profilo JSON: (.+)$"),
+     r"Unable to write JSON profile: \1"),
+    (re.compile(r"^Profilo JSON non leggibile: (.+)$"),
+     r"Unreadable JSON profile: \1"),
+    (re.compile(r"^Profilo JSON salvato: (.+)$"),
+     r"JSON profile saved: \1"),
+    (re.compile(r"^Profilo JSON importato: (.+)$"),
+     r"JSON profile imported: \1"),
 )
 
 
@@ -1100,6 +1118,53 @@ _EN_TRANSLATIONS = {
     "Token destinazione _ctrl": "Destination token _ctrl",
     "Nessun osso selezionato in Pose Mode.": "No bone selected in Pose Mode.",
     "Preset destinazione non valido.": "Invalid destination preset.",
+    # Profilo di mappatura per ecosistemi (v1.7.0): etichette della UI,
+    # voci del menu profilo e descrizioni dei due operatori.
+    "Profilo": "Profile",
+    "Profilo mappatura": "Mapping profile",
+    "Profilo JSON": "JSON profile",
+    "File profilo JSON": "JSON profile file",
+    "Esporta profilo": "Export profile",
+    "Importa profilo": "Import profile",
+    "Esporta profilo JSON": "Export JSON profile",
+    "Importa profilo JSON": "Import JSON profile",
+    "Compensa assi rest": "Compensate rest axes",
+    # Le due voci di base restano identiche anche in inglese: i termini
+    # tecnici (token, regex, ecosistema) sono gia' d'uso comune.
+    "Standard (Token/Regex)": "Standard (Token/Regex)",
+    "Auto-Detect Ecosystem": "Auto-Detect Ecosystem",
+    "Mappatura standard basata su token e regex": (
+        "Standard token and regex mapping"
+    ),
+    "Riconosce automaticamente la convenzione del rig": (
+        "Automatically detects the rig naming convention"
+    ),
+    "Convenzione Mixamo (mixamorig:*)": "Mixamo convention (mixamorig:*)",
+    "Convenzione Unreal Engine 5 Mannequin": (
+        "Unreal Engine 5 Mannequin convention"
+    ),
+    "Convenzione Rigify DEF-*": "Rigify DEF-* convention",
+    "Convenzione VRM / VRoid (J_Bip_*)": "VRM / VRoid convention (J_Bip_*)",
+    "Convenzione Auto-Rig Pro (DEF_*)": "Auto-Rig Pro convention (DEF_*)",
+    "Profilo di mappatura per ecosistemi rig (Mixamo, UE5, Rigify, VRM, "
+    "Auto-Rig Pro)": (
+        "Mapping profile for rig ecosystems (Mixamo, UE5, Rigify, VRM, "
+        "Auto-Rig Pro)"
+    ),
+    "Tabella esplicita di coppie importata da file JSON": (
+        "Explicit pair table imported from a JSON file"
+    ),
+    "Crea ossa helper nascoste per compensare orientamenti di rest diversi "
+    "tra sorgente e destinazione": (
+        "Creates hidden helper bones to compensate differing rest "
+        "orientations between source and destination"
+    ),
+    "Esporta la mappatura corrente come profilo JSON": (
+        "Exports the current mapping as a JSON profile"
+    ),
+    "Importa una mappatura da file JSON e aggiorna l'anteprima": (
+        "Imports a mapping from a JSON file and updates the preview"
+    ),
 }
 
 _IT_TRANSLATIONS = {

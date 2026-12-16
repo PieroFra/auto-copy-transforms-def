@@ -38,13 +38,17 @@ def _write_registry(owner, data):
         pass
 
 
-def _mark_generated(owner, pose_bone, con, src_obj, src_bone):
+def _mark_generated(owner, pose_bone, con, src_obj, src_bone, helper_obj=None,
+                    helper_bone=""):
     """Registra un constraint come generato dall'addon.
 
     Prima di scrivere la voce corrente elimina gli alias di rinomina della
     stessa origine (stesso target/osso e nome non piu' presente tra i
     constraint dell'osso): il registro resta coerente dopo un UPDATE che
-    rinomina un constraint generato.
+    rinomina un constraint generato. Se il constraint punta a un osso helper
+    di rest, la voce ricorda anche l'oggetto dell'helper (``helper_obj``
+    ricade sull'oggetto sorgente) e il nome dell'osso: la pulizia degli helper
+    non puo' ricavarli dal constraint, che verra' rimosso.
     """
     reg = _read_registry(owner)
     bones = reg.setdefault(pose_bone.name, {})
@@ -65,6 +69,13 @@ def _mark_generated(owner, pose_bone, con, src_obj, src_bone):
         "bone": src_bone,
         "type": con.type,
     }
+    # Solo i constraint agganciati a un helper portano i campi dell'helper:
+    # le voci normali restano identiche a prima (registri vecchi compresi).
+    if helper_bone:
+        bones[con.name]["helper_obj"] = (
+            helper_obj.name if helper_obj is not None else src_name
+        )
+        bones[con.name]["helper_bone"] = helper_bone
     _write_registry(owner, reg)
 
 
@@ -97,6 +108,21 @@ def _registry_constraint_names(owner, pose_bone):
     return frozenset(bones.keys())
 
 
+def _registry_entry(owner, pose_bone, con_name):
+    """Voce di registro di un constraint sull'osso, ``{}`` se non esiste.
+
+    Sola lettura: la voce mancante o malformata si presenta come dizionario
+    vuoto, cosi' chi legge non deve distinguere i due casi.
+    """
+    if pose_bone is None:
+        return {}
+    bones = _read_registry(owner).get(pose_bone.name)
+    if not isinstance(bones, dict):
+        return {}
+    entry = bones.get(con_name)
+    return entry if isinstance(entry, dict) else {}
+
+
 def _is_generated(owner, pose_bone, con):
     """True se il constraint e' stato creato dall'addon.
 
@@ -104,8 +130,9 @@ def _is_generated(owner, pose_bone, con):
     della classificazione REPLACE). In piu' si accetta il caso della rinomina
     manuale: una voce registrata vale come fallback solo se il suo nome non
     esiste piu' tra i constraint dell'osso (altrimenti sarebbe un omonimo
-    manuale) e se target/subtarget coincidono. La lettura non scrive mai nel
-    registro: l'allineamento spetta a ``_mark_generated``.
+    manuale) e se target/subtarget coincidono: il subtarget puo' essere l'osso
+    sorgente oppure l'osso helper di rest registrato nella voce. La lettura non
+    scrive mai nel registro: l'allineamento spetta a ``_mark_generated``.
     """
     bones = _read_registry(owner).get(pose_bone.name)
     if not isinstance(bones, dict) or not bones:
@@ -120,7 +147,9 @@ def _is_generated(owner, pose_bone, con):
             continue
         if entry.get("type") and entry.get("type") != con.type:
             continue
-        if entry.get("bone") != getattr(con, "subtarget", ""):
+        subtarget = getattr(con, "subtarget", "")
+        if (subtarget != entry.get("bone")
+                and subtarget != entry.get("helper_bone", "")):
             continue
         if entry.get("obj") and entry.get("obj") != target_name:
             continue
@@ -146,11 +175,14 @@ def _constraint_subtarget_valid(con):
         return False
 
 
-def _prune_registry(owner, pose_bones=None):
+def _prune_registry(owner, pose_bones=None, removed_helpers=None):
     """Elimina dal registro le voci orfane o non piu' coerenti.
 
     Una voce viene rimossa se il constraint non esiste, se il tipo e' cambiato
-    rispetto a quello registrato o se il subtarget non esiste piu'.
+    rispetto a quello registrato o se il subtarget non esiste piu'. Se
+    ``removed_helpers`` e' un contenitore, le coppie ``(oggetto, osso)`` delle
+    ossa helper di rest ricordate dalle voci rimosse ci finiscono dentro: chi
+    chiama decide se ripulirle (qui non si tocca la scena).
     """
     reg = _read_registry(owner)
     if not reg:
@@ -158,9 +190,31 @@ def _prune_registry(owner, pose_bones=None):
     if pose_bones is None:
         pose_bones = owner.pose.bones if owner is not None else ()
     removed = 0
+
+    def _annotate_helper(entry):
+        """Annota l'helper di rest di una voce che sta per essere rimossa."""
+        if removed_helpers is None or not isinstance(entry, dict):
+            return
+        helper_bone = entry.get("helper_bone")
+        if not helper_bone:
+            return
+        coppia = (entry.get("helper_obj") or owner.name, helper_bone)
+        # Chi chiama puo' passare un set (bake) o una lista: si usa il metodo
+        # del contenitore senza imporne il tipo.
+        if hasattr(removed_helpers, "add"):
+            removed_helpers.add(coppia)
+        else:
+            removed_helpers.append(coppia)
+
     for bone_name in list(reg.keys()):
         pose_bone = pose_bones.get(bone_name)
         if pose_bone is None:
+            # Osso sparito: le voci se ne vanno comunque, ma prima si annotano
+            # gli helper di rest da ripulire (qui non si tocca la scena).
+            entries = reg.get(bone_name)
+            if isinstance(entries, dict):
+                for entry in entries.values():
+                    _annotate_helper(entry)
             removed += len(reg.pop(bone_name, {}) or {})
             continue
         existing = {con.name: con for con in pose_bone.constraints}
@@ -181,6 +235,7 @@ def _prune_registry(owner, pose_bones=None):
                 elif not _constraint_subtarget_valid(con):
                     stale = True
             if stale:
+                _annotate_helper(entry)
                 entries.pop(con_name, None)
                 removed += 1
         if not entries:
@@ -358,3 +413,406 @@ def _configured_constraint_matches(con, target_obj, src_name, settings):
             return False
 
     return True
+
+
+# --- Ossa helper di rest -----------------------------------------------------
+# Per copiare la posa di rest di un osso che vive in un'altra armatura serve
+# un osso di appoggio nell'armatura che ospita il constraint: un osso statico
+# allineato alla posa di rest della destinazione. Il prefisso lo rende
+# riconoscibile (e ripulibile) anche quando il registro e' perso: la pulizia
+# non deve mai toccare le ossa del rig.
+_REST_HELPER_PREFIX = "ACTD_REST_"
+_REST_HELPER_COLLECTION = "ACTD_HELPERS"
+
+
+def _truncate_utf8(text, max_bytes):
+    """Tronca ``text`` entro ``max_bytes`` byte UTF-8 senza spezzare caratteri.
+
+    Il limite di 63 byte dei nomi osso si misura sui byte, non sui caratteri:
+    un nome accentato tagliato a meta' sequenza sarebbe invalido, quindi si
+    tronca il testo e si scarta la sequenza incompleta.
+    """
+    if max_bytes <= 0 or not text:
+        return ""
+    dati = text.encode("utf-8")
+    if len(dati) <= max_bytes:
+        return text
+    return dati[:max_bytes].decode("utf-8", "ignore")
+
+
+def _make_rest_helper_name(dst_bone, existing_names):
+    """Nome deterministico dell'osso helper di rest di ``dst_bone``.
+
+    Prefisso fisso piu' il nome della destinazione, entro 63 byte UTF-8; se il
+    nome e' gia' occupato si aggiunge ``_01``, ``_02``, ... sempre entro il
+    limite. Stessa destinazione e stessi nomi occupati danno lo stesso nome,
+    quindi rigenerare gli helper non ne accumula di nuovi.
+    """
+    nomi = existing_names or ()
+    limite = 63
+    base = _truncate_utf8(_REST_HELPER_PREFIX + (dst_bone or ""), limite)
+    if base not in nomi:
+        return base
+    indice = 0
+    while True:
+        indice += 1
+        suffisso = "_%02d" % indice
+        radice = _truncate_utf8(
+            _REST_HELPER_PREFIX + (dst_bone or ""), limite - len(suffisso)
+        )
+        candidato = radice + suffisso
+        if candidato not in nomi:
+            return candidato
+
+
+def _is_rest_helper_referenced(helper_obj, helper_bone):
+    """True se un constraint o una voce di registro usano ancora l'helper.
+
+    Il constraint e' la prova diretta (target + subtarget); il registro copre
+    le voci che ricordano l'helper anche quando il constraint e' stato
+    rinominato o sta per essere ricreato. Si scorrono tutte le armature: la
+    destinazione puo' stare in un oggetto diverso da quello dell'helper.
+    """
+    if not helper_bone:
+        return False
+    # Senza oggetto non si puo' provare che l'helper sia libero: si risponde
+    # di si', cosi' un chiamante distratto non cancella ossa in uso.
+    if helper_obj is None:
+        return True
+    nome_oggetto = helper_obj.name
+    for arm in bpy.data.objects:
+        if getattr(arm, "type", None) != 'ARMATURE':
+            continue
+        for pose_bone in arm.pose.bones:
+            for con in pose_bone.constraints:
+                if getattr(con, "subtarget", "") != helper_bone:
+                    continue
+                target = getattr(con, "target", None)
+                if target is not None and target.name == nome_oggetto:
+                    return True
+        for entries in _read_registry(arm).values():
+            if not isinstance(entries, dict):
+                continue
+            for entry in entries.values():
+                if not isinstance(entry, dict):
+                    continue
+                if entry.get("helper_bone") != helper_bone:
+                    continue
+                if (entry.get("helper_obj") or arm.name) == nome_oggetto:
+                    return True
+    return False
+
+
+# --- Orientamento di rest dell'helper ---------------------------------------
+# Con scale non uniformi sugli oggetti l'orientamento dell'helper non si ricava
+# piu' moltiplicando quaternioni: la matrice del mondo porta anche la scala, e
+# il quaternione di una matrice scalata non e' la rotazione che il constraint
+# copia. Il solver lavora sulle matrici 3x3 e restituisce una rotazione
+# ORTOGONALE, la sola rappresentabile da testa, coda e roll di un osso.
+_SCALA_MINIMA = 1e-8
+
+
+def _orth_y_bisector(mat3):
+    """Rotazione ortogonale che conserva l'asse Y della matrice.
+
+    L'asse Y (direzione testa-coda dell'osso) resta quello di ``mat3``; l'asse X
+    si ricava dalla bisettrice fra la X proiettata e la X dedotta dalla Z
+    (``y x z``), cosi' lo scarto di ortogonalita' portato dalla scala si divide
+    fra i due assi invece di finire tutto su uno. Con colonne degeneri si
+    ripiega sull'orientamento minimo che tiene comunque l'asse Y.
+    """
+    y_axis = mat3.col[1].to_3d()
+    if y_axis.length <= _SCALA_MINIMA:
+        return mathutils.Matrix.Identity(3)
+    y_axis.normalize()
+    x_raw = mat3.col[0].to_3d()
+    z_raw = mat3.col[2].to_3d()
+    x_flat = x_raw - y_axis * x_raw.dot(y_axis)
+    z_flat = z_raw - y_axis * z_raw.dot(y_axis)
+    candidati = []
+    if x_flat.length > _SCALA_MINIMA:
+        candidati.append(x_flat.normalized())
+    if z_flat.length > _SCALA_MINIMA:
+        candidati.append(y_axis.cross(z_flat.normalized()))
+    if not candidati:
+        return y_axis.to_track_quat('Y', 'Z').to_matrix()
+    x_axis = candidati[0]
+    if len(candidati) > 1:
+        x_axis = x_axis + candidati[1]
+        if x_axis.length <= _SCALA_MINIMA:
+            x_axis = candidati[0]
+    x_axis.normalize()
+    z_axis = x_axis.cross(y_axis)
+    return mathutils.Matrix((x_axis, y_axis, z_axis)).transposed()
+
+
+def _solve_rest_helper_rot(target_obj, arm_obj, dst_bone, con_type):
+    """Rotazione di rest da dare all'helper della coppia sorgente/destinazione.
+
+    Il constraint copia la posa dell'helper: perche' la destinazione resti
+    sulla propria posa di rest, l'helper deve avere l'orientamento che, visto
+    dall'armatura della destinazione, coincide con quello di rest. Con scale
+    uniformi basta ``q_local`` (la moltiplicazione di quaternioni usata fin
+    dalla 1.7.0); con scale non uniformi si ragiona sulle matrici 3x3, perche'
+    il quaternione di una matrice scalata non e' la rotazione copiata:
+
+    - COPY_ROTATION copia solo la rotazione: si fissa l'asse Y locale (la sola
+      direzione che testa e coda possono esprimere) e si cerca il roll, con una
+      griglia piu' 16 iterazioni di rifinitura, che porta la rotazione copiata
+      su quella di rest;
+    - COPY_TRANSFORMS copia la matrice intera: si itera l'aggiornamento
+      coniugato e smorzato dell'errore di rotazione, tenendo la soluzione con
+      l'errore minore fra quelle visitate.
+
+    Con matrici singolari (scala nulla su un asse) una rotazione migliore non
+    e' definita e si ricade su ``q_local``.
+    """
+    world_src = target_obj.matrix_world
+    world_dst = arm_obj.matrix_world
+    T3 = world_src.to_3x3()
+    D3 = world_dst.to_3x3()
+    q_dst = dst_bone.matrix_local.to_quaternion()
+    q_world = world_dst.to_quaternion() @ q_dst
+    q_local = world_src.to_quaternion().inverted() @ q_world
+    if (abs(T3.determinant()) <= _SCALA_MINIMA
+            or abs(D3.determinant()) <= _SCALA_MINIMA):
+        return q_local.to_matrix()
+
+    def _errore(q_a, q_b):
+        """Angolo (radianti) fra due rotazioni, insensibile alla copertura doppia."""
+        coseno = abs(max(-1.0, min(1.0, q_a.normalized().dot(q_b.normalized()))))
+        return 2.0 * math.acos(coseno)
+
+    if con_type == 'COPY_ROTATION':
+        d3_inv = D3.inverted()
+        s_diag = mathutils.Matrix.Diagonal((D3 @ dst_bone.matrix_local.to_3x3()).to_scale())
+        q_tar = q_world.copy()
+        for _ in range(32):
+            q_cur = (d3_inv @ q_tar.to_matrix() @ s_diag).to_quaternion()
+            q_err = q_dst @ q_cur.inverted()
+            if _errore(q_err, mathutils.Quaternion()) <= 1e-7:
+                break
+            axis, ang = q_err.to_axis_angle()
+            q_w = D3.to_quaternion() @ mathutils.Quaternion(axis, ang * 0.7) @ D3.to_quaternion().inverted()
+            q_tar = (q_w @ q_tar).normalized()
+        r_target = q_tar.to_matrix()
+        y_loc = T3.inverted() @ r_target.col[1].to_3d()
+        if y_loc.length <= _SCALA_MINIMA:
+            return q_local.to_matrix()
+        y_loc.normalize()
+        # Base di partenza con l'asse Y gia' sulla direzione scelta: il roll
+        # deve cercare solo il giro attorno a quell'asse.
+        base = y_loc.to_track_quat('Y', 'Z').to_matrix()
+        q_target = r_target.to_quaternion()
+
+        def _errore_roll(angolo):
+            rot = mathutils.Matrix.Rotation(angolo, 3, y_loc) @ base
+            return _errore(_orth_y_bisector(T3 @ rot).to_quaternion(), q_target)
+
+        passo = (2.0 * math.pi) / 16.0
+        migliore = -math.pi
+        errore_minimo = _errore_roll(migliore)
+        for indice in range(1, 16):
+            angolo = -math.pi + passo * indice
+            errore = _errore_roll(angolo)
+            if errore < errore_minimo:
+                errore_minimo = errore
+                migliore = angolo
+        # 16 iterazioni di rifinitura ternaria dentro il passo della griglia.
+        basso = migliore - passo
+        alto = migliore + passo
+        for _ in range(16):
+            terzo = (alto - basso) / 3.0
+            primo = basso + terzo
+            secondo = alto - terzo
+            if _errore_roll(primo) <= _errore_roll(secondo):
+                alto = secondo
+            else:
+                basso = primo
+        return mathutils.Matrix.Rotation(
+            0.5 * (basso + alto), 3, y_loc
+        ) @ base
+
+    # COPY_TRANSFORMS (e i tipi che copiano la matrice intera): l'incognita e'
+    # la rotazione locale dell'helper, il bersaglio la rotazione di rest della
+    # destinazione vista attraverso ``D3^-1 @ T3``.
+    M = D3.inverted() @ T3
+    migliore = q_local.copy()
+    errore_minimo = _errore((M @ migliore.to_matrix()).to_quaternion(), q_dst)
+    corrente = q_local.copy()
+    for _ in range(64):
+        q_copiata = (M @ corrente.to_matrix()).to_quaternion()
+        errore = _errore(q_copiata, q_dst)
+        if errore < errore_minimo:
+            errore_minimo = errore
+            migliore = corrente.copy()
+            if errore <= 1e-12:
+                break
+        # Errore misurato in uscita, coniugato in spazio locale: con la
+        # matrice scalata la correzione a destra non e' la stessa rotazione.
+        q_errore = q_dst @ q_copiata.inverted()
+        correzione = q_copiata.inverted() @ q_errore @ q_copiata
+        corrente = corrente.slerp(corrente @ correzione, 0.9)
+    return migliore.to_matrix()
+
+
+def _ensure_rest_helpers(target_obj, arm_obj, specs, con_type='COPY_TRANSFORMS'):
+    """Crea o aggiorna le ossa helper di rest su ``target_obj``.
+
+    ``specs`` e' una lista di ``(dst_name, src_name, existing_helper_name)``:
+    la destinazione e' l'osso di ``arm_obj`` di cui si copia la posa di rest,
+    la sorgente e' l'osso di ``target_obj`` sotto cui appendere l'helper,
+    ``existing_helper_name`` il nome gia' registrato (vuoto se non c'e').
+    ``con_type`` e' il tipo di constraint che usera' l'helper: decide il
+    criterio con cui si risolve l'orientamento (rotazione pura o matrice
+    intera).
+    Una sola transizione OBJECT -> EDIT -> OBJECT per tutte le voci, con
+    oggetto attivo e modo iniziali sempre ripristinati. Ritorna
+    ``{dst_name: nome_osso_helper}``.
+    """
+    if (target_obj is None or getattr(target_obj, "type", None) != 'ARMATURE'
+            or arm_obj is None or not specs):
+        return {}
+    mappa = {}
+    view_layer = bpy.context.view_layer
+    attivo_orig = view_layer.objects.active
+    modo_orig = (
+        getattr(attivo_orig, "mode", 'OBJECT')
+        if attivo_orig is not None else 'OBJECT'
+    )
+    dst_bones = arm_obj.data.bones
+    entrato_in_edit = False
+    try:
+        # L'oggetto attivo puo' stare in Pose Mode: prima si torna in OBJECT,
+        # poi si passa all'armatura che ospita gli helper.
+        if (attivo_orig is not None and attivo_orig is not target_obj
+                and attivo_orig.mode != 'OBJECT'):
+            bpy.ops.object.mode_set(mode='OBJECT')
+        view_layer.objects.active = target_obj
+        if target_obj.mode != 'EDIT':
+            bpy.ops.object.mode_set(mode='EDIT')
+        entrato_in_edit = True
+        data = target_obj.data
+        edit_bones = data.edit_bones
+        col = None
+        collezioni = getattr(data, "collections", None)
+        if collezioni is not None:
+            col = collezioni.get(_REST_HELPER_COLLECTION)
+            if col is None:
+                col = collezioni.new(_REST_HELPER_COLLECTION)
+            # Collezione nascosta: gli helper non devono sporcare il rig.
+            if hasattr(col, "is_visible"):
+                col.is_visible = False
+        for dst_name, src_name, existing in specs:
+            dst_bone = dst_bones.get(dst_name)
+            src_eb = edit_bones.get(src_name)
+            if dst_bone is None or src_eb is None:
+                continue
+            nome = existing or _make_rest_helper_name(
+                dst_name, set(edit_bones.keys())
+            )
+            eb = edit_bones.get(nome)
+            if eb is None:
+                eb = edit_bones.new(nome)
+            eb.use_deform = False
+            eb.use_connect = False
+            eb.parent = src_eb
+            # Testa sull'osso sorgente, lunghezza della destinazione e
+            # orientamento di rest della destinazione riportato nello spazio
+            # di target_obj (le due armature possono avere mondi e scale
+            # diversi: il solver tiene conto anche delle scale non uniformi).
+            testa = src_eb.head.copy()
+            rot_mat = _solve_rest_helper_rot(
+                target_obj, arm_obj, dst_bone, con_type
+            )
+            lunghezza = max(float(dst_bone.length or src_eb.length or 0.1), 0.05)
+            eb.head = testa
+            eb.tail = testa + rot_mat @ mathutils.Vector((0.0, lunghezza, 0.0))
+            eb.align_roll(rot_mat @ mathutils.Vector((0.0, 0.0, 1.0)))
+            if col is not None:
+                col.assign(eb)
+            mappa[dst_name] = eb.name
+    finally:
+        if entrato_in_edit or target_obj.mode == 'EDIT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+        if attivo_orig is not None:
+            view_layer.objects.active = attivo_orig
+            modo_attuale = getattr(attivo_orig, "mode", 'OBJECT')
+            if modo_orig != 'OBJECT' and modo_attuale != modo_orig:
+                try:
+                    bpy.ops.object.mode_set(mode=modo_orig)
+                except RuntimeError:
+                    pass
+    return mappa
+
+
+def _cleanup_unreferenced_rest_helpers(candidates):
+    """Rimuove le ossa helper di rest che nessuno usa piu'.
+
+    ``candidates`` e' un contenitore di coppie ``(oggetto, osso)`` raccolte
+    dalle voci di registro rimosse. Si toccano solo le ossa con il prefisso
+    degli helper e solo se nessun constraint o voce di registro le referenzia,
+    con una sola transizione OBJECT -> EDIT -> OBJECT per armatura. Ritorna il
+    numero di ossa rimosse.
+    """
+    if not candidates:
+        return 0
+    per_oggetto = {}
+    for obj_name, bone_name in set(candidates):
+        if not bone_name or not bone_name.startswith(_REST_HELPER_PREFIX):
+            continue
+        obj = bpy.data.objects.get(obj_name)
+        if obj is None or getattr(obj, "type", None) != 'ARMATURE':
+            continue
+        if bone_name not in obj.data.bones:
+            continue
+        if _is_rest_helper_referenced(obj, bone_name):
+            continue
+        per_oggetto.setdefault(obj_name, (obj, []))[1].append(bone_name)
+    rimossi = 0
+    view_layer = bpy.context.view_layer
+    for obj_name in sorted(per_oggetto):
+        obj, nomi = per_oggetto[obj_name]
+        attivo_orig = view_layer.objects.active
+        modo_orig = (
+            getattr(attivo_orig, "mode", 'OBJECT')
+            if attivo_orig is not None else 'OBJECT'
+        )
+        entrato_in_edit = False
+        try:
+            if (attivo_orig is not None and attivo_orig is not obj
+                    and attivo_orig.mode != 'OBJECT'):
+                bpy.ops.object.mode_set(mode='OBJECT')
+            view_layer.objects.active = obj
+            if obj.mode != 'EDIT':
+                bpy.ops.object.mode_set(mode='EDIT')
+            entrato_in_edit = True
+            data = obj.data
+            edit_bones = data.edit_bones
+            for nome in nomi:
+                eb = edit_bones.get(nome)
+                if eb is None:
+                    continue
+                edit_bones.remove(eb)
+                rimossi += 1
+        except RuntimeError:
+            # Armatura nascosta o non editabile: la pulizia e' best-effort e
+            # non deve interrompere chi chiama (bake, applica constraint).
+            continue
+        finally:
+            if entrato_in_edit or obj.mode == 'EDIT':
+                bpy.ops.object.mode_set(mode='OBJECT')
+            collezioni = getattr(obj.data, "collections", None)
+            if collezioni is not None:
+                col = collezioni.get(_REST_HELPER_COLLECTION)
+                if col is not None and len(col.bones) == 0:
+                    collezioni.remove(col)
+            if attivo_orig is not None:
+                view_layer.objects.active = attivo_orig
+                modo_attuale = getattr(attivo_orig, "mode", 'OBJECT')
+                if modo_orig != 'OBJECT' and modo_attuale != modo_orig:
+                    try:
+                        bpy.ops.object.mode_set(mode=modo_orig)
+                    except RuntimeError:
+                        pass
+    return rimossi

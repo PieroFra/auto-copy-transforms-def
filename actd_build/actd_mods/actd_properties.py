@@ -162,6 +162,31 @@ class ACTD_Settings(PropertyGroup):
         update=_mark_preview_stale,
     )
 
+    # v1.7.0: profilo di mappatura per ecosistemi. Default 'NONE': mappatura
+    # storica a token/regex, comportamento identico alla 1.6.x.
+    mapping_profile: EnumProperty(
+        name="Profilo mappatura",
+        description="Profilo di mappatura per ecosistemi rig (Mixamo, UE5, Rigify, VRM, Auto-Rig Pro)",
+        items=MAPPING_PROFILE_ITEMS,
+        default='NONE',
+        update=_mark_preview_stale,
+    )
+    # Tabella esplicita di coppie (schema 1, vedi `parse_mapping_profile_json`):
+    # vuota = nessuna coppia forzata, quindi restano le euristiche.
+    mapping_profile_json: StringProperty(
+        name="Profilo JSON",
+        description="Tabella esplicita di coppie importata da file JSON",
+        default="",
+        update=_mark_preview_stale,
+    )
+    # Compensazione degli assi di rest: ossa helper nascoste create solo su
+    # richiesta, perche' aggiungono ossa all'armatura.
+    compensate_rest_offset: BoolProperty(
+        name="Compensa assi rest",
+        description="Crea ossa helper nascoste per compensare orientamenti di rest diversi tra sorgente e destinazione",
+        default=False,
+    )
+
     apply_mode: EnumProperty(
         name="Applica a",
         description="A quali ossa applicare i constraint",
