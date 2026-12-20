@@ -44,9 +44,9 @@ Verified in Blender `5.2.0 LTS` on `gate_scene.blend` (`2` pairs) and `audit_rig
 
 | Channel | Status |
 |---|---|
-| **Blender Extensions** | `v1.6.1` — **Approved & Live** on [extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/) (Min Blender `4.2.0`) |
-| **GitHub Release** | `v1.7.0` — **in preparation**; currently published: [`v1.6.1`](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.1) (`auto_copy_transforms_def-1.6.1.zip` + `Auto_Copy_Transforms_DEF_1.6.1.rar` + SHA256) |
-| **Local Validated** | `v1.6.1` — `944/944` checks across `20` suites on Blender `5.2.0 LTS` (`ALL_GATES_OK`, UI probe `77` labels `flagged=0`, clean install & `1.5.0 -> 1.6.0` upgrade verified); `v1.7.0` waiting for the full gate run |
+| **Blender Extensions** | `v1.7.0` — **Approved & Live** on [extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/) (Min Blender `4.2.0`) |
+| **GitHub Release** | [`v1.7.0`](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.0) (`auto_copy_transforms_def-1.7.0.zip` + SHA256) |
+| **Local Validated** | `v1.7.0` — `1,130` checks on Blender `5.2.0 LTS` (CI green on `4.2` & `5.2`) |
 
 ---
 
