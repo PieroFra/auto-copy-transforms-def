@@ -586,15 +586,66 @@ def _solve_rest_helper_rot(target_obj, arm_obj, dst_bone, con_type):
     if con_type == 'COPY_ROTATION':
         d3_inv = D3.inverted()
         s_diag = mathutils.Matrix.Diagonal((D3 @ dst_bone.matrix_local.to_3x3()).to_scale())
-        q_tar = q_world.copy()
-        for _ in range(32):
-            q_cur = (d3_inv @ q_tar.to_matrix() @ s_diag).to_quaternion()
+        id3 = mathutils.Matrix.Identity(3)
+        axes = (
+            mathutils.Vector((1.0, 0.0, 0.0)),
+            mathutils.Vector((0.0, 1.0, 0.0)),
+            mathutils.Vector((0.0, 0.0, 1.0)),
+        )
+
+        def _residuo(q):
+            q_cur = (d3_inv @ q.to_matrix() @ s_diag).to_quaternion()
             q_err = q_dst @ q_cur.inverted()
-            if _errore(q_err, mathutils.Quaternion()) <= 1e-7:
-                break
+            if q_err.w < 0.0:
+                q_err = -q_err
             axis, ang = q_err.to_axis_angle()
-            q_w = D3.to_quaternion() @ mathutils.Quaternion(axis, ang * 0.7) @ D3.to_quaternion().inverted()
-            q_tar = (q_w @ q_tar).normalized()
+            return axis * ang
+
+        # Gauss-Newton smorzato su SO(3): gestisce anche scale non uniformi estreme (25:1+).
+        eps = 1e-5
+        lam = 1e-6
+        q_tar = q_world.copy()
+        r = _residuo(q_tar)
+        cur_err = r.length
+        best_q = q_tar.copy()
+        best_err = cur_err
+        for _ in range(32):
+            if cur_err <= 1e-7:
+                break
+            cols = []
+            for ax in axes:
+                q_p = (mathutils.Quaternion(ax, eps) @ q_tar).normalized()
+                cols.append((_residuo(q_p) - r) / eps)
+            J = mathutils.Matrix((cols[0], cols[1], cols[2])).transposed()
+            JT = J.transposed()
+            A = JT @ J + lam * id3
+            try:
+                delta = -(A.inverted() @ (JT @ r))
+            except ValueError:
+                break
+            d_len = delta.length
+            if d_len <= 1e-12:
+                break
+            if d_len > 0.5:
+                delta = delta * (0.5 / d_len)
+                d_len = 0.5
+            d_axis = delta / d_len
+            accepted = False
+            alpha = 1.0
+            for _ in range(6):
+                q_cand = (mathutils.Quaternion(d_axis, d_len * alpha) @ q_tar).normalized()
+                r_cand = _residuo(q_cand)
+                cand_err = r_cand.length
+                if cand_err < cur_err:
+                    q_tar, r, cur_err = q_cand, r_cand, cand_err
+                    if cur_err < best_err:
+                        best_q, best_err = q_tar.copy(), cur_err
+                    accepted = True
+                    break
+                alpha *= 0.5
+            if not accepted:
+                break
+        q_tar = best_q
         r_target = q_tar.to_matrix()
         y_loc = T3.inverted() @ r_target.col[1].to_3d()
         if y_loc.length <= _SCALA_MINIMA:

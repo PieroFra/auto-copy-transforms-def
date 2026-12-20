@@ -889,6 +889,29 @@ with tempfile.TemporaryDirectory(prefix="actd_rest_") as tmpdir:
               err_cr180 < SOGLIA_REST, err_cr180)
         s.constraint_type = 'COPY_TRANSFORMS'
 
+        # 7b.2d - Scale non uniformi estreme (25:1) su dst + osso diagonale: COPY_ROTATION
+        for label, dst_scale in (("25x", (25.0, 1.0, 1.0)), ("25z", (1.0, 1.0, 25.0))):
+            reset_scene()
+            src = make_armature("Src", [("MCH_diag", (0.0, 0.0, 0.0), (0.5, 0.7, 0.5), None, 90.0)])
+            dst = make_armature("Dst", [("DEF_diag", (0.0, 0.0, 0.0), (0.5, 0.7, 0.5), None, 0.0)])
+            src.scale = (2.0, 0.5, 1.5)
+            src.rotation_euler = (0.2, -0.3, 0.6)
+            dst.scale = dst_scale
+            dst.rotation_euler = (-0.1, 0.25, -0.4)
+            bpy.context.view_layer.update()
+            s = base_settings(src)
+            s.constraint_type = 'COPY_ROTATION'
+            s.compensate_rest_offset = True
+            activate(dst, pose=True)
+            res_ext = bpy.ops.actd.apply_transforms()
+            err_ext = errore_locale_gradi(dst, "DEF_diag", 1)
+            print("  INFO 7b.2d COPY_ROTATION extreme %s err=%.6fdeg" % (label, err_ext), flush=True)
+            check("7b.2d COPY_ROTATION %s FINISHED" % label,
+                  res_ext == {'FINISHED'}, res_ext)
+            check("7b.2d COPY_ROTATION %s errore rest < 0.1 deg" % label,
+                  err_ext < SOGLIA_REST, err_ext)
+            s.constraint_type = 'COPY_TRANSFORMS'
+
         # 7b.3 - bake_generated('REMOVE') -> restore_backup ricrea gli helper
         reset_scene()
         src, dst = crea_rig()
