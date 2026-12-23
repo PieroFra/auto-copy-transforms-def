@@ -544,6 +544,7 @@ _ECOSYSTEM_ALIASES = {
 }
 
 # Prefissi di ecosistema tolti prima della ricerca della chiave canonica.
+_MIXAMO_PREFIX_RX = re.compile(r'^mixamorig\d*[:_]', re.IGNORECASE)
 _ECOSYSTEM_PREFIXES = (
     'mixamorig:', 'mixamorig_',
     'j_bip_c_', 'j_bip_l_', 'j_bip_r_', 'j_bip_',
@@ -639,7 +640,10 @@ def _ecosystem_core_and_side(name, profile='AUTO'):
     elif low.startswith('j_bip_c_'):
         base = base[8:]
 
-    # 2) Prefissi di ecosistema, anche annidati ("c_DEF-spine").
+    # 2) Prefissi di ecosistema, anche numerati (mixamorig1:) o annidati ("c_DEF-spine").
+    mix_match = _MIXAMO_PREFIX_RX.match(base)
+    if mix_match:
+        base = base[mix_match.end():]
     tolto = True
     while tolto:
         tolto = False
@@ -1439,15 +1443,13 @@ def compute_mapping(arm_obj, settings):
     profile = getattr(settings, "mapping_profile", "NONE") or "NONE"
     raw_json = getattr(settings, "mapping_profile_json", "") or ""
     if profile != 'NONE' or raw_json:
-        # Convenzioni diverse raramente condividono i token: un filtro che non
-        # trova nulla non deve azzerare la mappatura. Il ripiego su tutte le
-        # ossa vale solo tra armature separate, dove i nomi non possono
-        # auto-collidere.
+        # Convenzioni diverse raramente condividono i token (e un singolo osso
+        # omonimo ai token di default MCH_/DEF_ non deve escludere il resto del
+        # rig): tra armature separate la mappatura ecosistema/JSON considera
+        # tutte le ossa, lasciando ai token il solo ruolo di normalizzazione.
         if not same_armature:
-            if not src_names:
-                src_names = [b.name for b in src_bones]
-            if not dst_names:
-                dst_names = list(all_bone_names)
+            src_names = [b.name for b in src_bones]
+            dst_names = list(all_bone_names)
         return _compute_mapping_ecosystem(
             arm_obj, settings, src_obj, src_bones, src_names, dst_names,
             src_norm, dst_norm, profile, raw_json,

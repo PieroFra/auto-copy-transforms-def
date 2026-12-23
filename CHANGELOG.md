@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Repository: <https://github.com/PieroFra/auto-copy-transforms-def>
 - License: [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html)
 
+## [1.7.1] - 2026-12-23
+
+### Fixed
+
+- Rest-axis SO(3) solver (`actd_registry.py`): replaced the fixed-damping Gauss-Newton step and 16-point roll grid in `_solve_rest_helper_rot` with an adaptive multi-start Levenberg-Marquardt solver (`_lm_so3`) and 64-point + 32-step ternary roll refinement directly on the destination error, eliminating `46.33°` error on `180°` antiparallel diagonal bones and reducing `50:1`/`100:1` non-uniform scale error from `1.68°–6.14°` down to `0.0000°–0.0396°`.
+- Reflected/negative source scales (`actd_registry.py`): added exact handling for `det(T3) < 0` in `COPY_ROTATION` by optimizing against Blender's decomposed Euler evaluation (`114.80° -> 0.0000°`).
+- `COPY_TRANSFORMS` extreme non-uniform scales (`actd_registry.py`): replaced the legacy `slerp(0.9)` loop with `_lm_so3`, bringing `25:1` (`3.86°`) and `50:1` (`51.10°`) rest errors down to `0.0000°` (and faster runtime).
+- Multi-armature helper isolation & lifecycle (`actd_operators.py`): `KEEP + UPDATE` now verifies `helper_obj == target_obj.name` before reusing an existing `ACTD_REST_*` bone when switching `source_object`, preventing helper theft across armatures (`45.0° -> 0.0000°`); `actd.learn_pattern` resolves the logical source bone from the registry on rest-compensated constraints; `avoid_duplicates` skips clean up any newly created helper; added an explicit warning when `compensate_rest_offset` is enabled with `target_space` `LOCAL` or `LOCAL_WITH_PARENT`.
+- Bake REMOVE restore fidelity & ecosystem profiles (`actd_bake.py`, `actd_tokens.py`, `actd_i18n.py`): `_bake_backup_rows` now saves `use_offset`, `remove_target_shear`, and `head_tail` for `actd.restore_backup`; cross-armature ecosystem/JSON mapping no longer drops bones when stray `MCH_`/`DEF_` bones exist; numbered Mixamo prefixes (`mixamorig1:`, `mixamorig2:`) are stripped; fixed the EN report translation regex for `"Nessun osso selezionato in Pose Mode."`.
+
+### Tests & Benchmarks
+
+- Added 45 permanent regression and real-world checks across `test_mod_rest_align.py` (137 -> 172, including a 12-bone Mixamo-to-Rigify skinned humanoid mesh + `.glb` round-trip verified `< 1e-4`), `test_mod_profiles.py` (53 -> 57), `test_mod_restore.py` (72 -> 76), and `test_i18n.py` (65 -> 67).
+- Aligned `actd_build/run_all_tests.py` to all 22 suites (`EXPECTED_TOTAL_ALL = 1179`).
+- Measured Before (`79e6980`) vs After (`v1.7.1`) in Blender 5.2 headless: 60-bone multi-chain `COPY_ROTATION` at `25:1` improved from `40.61°` max / `40.56°` mean error (`17.44 ms`) to `0.056°` max / `0.0176°` mean error (`26.05 ms`); full 60-bone animated `apply -> bake -> export_prep -> .glb` cycle completed in `~93 ms` total with `9.06e-6` glTF round-trip delta.
+- Full local regression: 22 suites, **1,179/1,179 checks passed, 0 failures**.
+
 ## [1.7.0] - 2026-12-16
 
 ### Added

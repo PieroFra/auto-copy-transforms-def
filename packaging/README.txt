@@ -1,4 +1,4 @@
-AUTO COPY TRANSFORMS DEF v1.6.0
+AUTO COPY TRANSFORMS DEF v1.7.1
 ===============================
 
 Creator: Pierfrancesco Diodato
@@ -37,6 +37,13 @@ MAIN FEATURES
 - Shear note (1.6.0): shear is not representable in T/R/S or in glTF/FBX;
   the report names the parent bone at fault and its scale. A glTF export
   does not carry shear or bones without weights.
+- Ecosystem profiles & JSON mapping (1.7.0): built-in Mixamo, UE5 Mannequin,
+  Rigify DEF, VRM-Bip, and Auto-Rig Pro profiles plus Auto-Detect and JSON
+  mapping pair import/export (supports numbered mixamorigN: prefixes).
+- Rest-axis compensation (1.7.0 / 1.7.1): optional hidden ACTD_REST_* helper
+  bones align differing rest orientations using an adaptive Levenberg-Marquardt
+  SO(3) solver verified under 25:1/50:1/100:1 non-uniform, antiparallel, and
+  reflected scales, with full lifecycle cleanup and restore.
 - "Info / README" button in the sidebar with author and license.
 
 
@@ -45,7 +52,7 @@ INSTALL AS AN EXTENSION (Blender 4.2+ / 5.x)
 1. Open Blender.
 2. Edit > Preferences > Get Extensions.
 3. Top-right arrow > "Install from Disk...".
-4. Select auto_copy_transforms_def-1.6.0.zip.
+4. Select auto_copy_transforms_def-1.7.1.zip.
 5. Enable "Auto Copy Transforms DEF".
 6. In the 3D View press N and open the "Auto Copy Transforms" tab.
 

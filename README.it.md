@@ -5,7 +5,7 @@
 [![Release](https://img.shields.io/github/v/release/PieroFra/auto-copy-transforms-def)](https://github.com/PieroFra/auto-copy-transforms-def/releases/latest)
 [![Licenza](https://img.shields.io/badge/Licenza-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Blender](https://img.shields.io/badge/Blender-4.2%2B-blue)](https://www.blender.org/)
-[![Versione](https://img.shields.io/badge/versione-1.7.0-green.svg)](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.0)
+[![Versione](https://img.shields.io/badge/versione-1.7.1-green.svg)](https://github.com/PieroFra/auto-copy-transforms-def/releases)
 [![Blender Extensions](https://img.shields.io/badge/Blender_Extensions-auto--copy--transforms--def-orange?logo=blender)](https://extensions.blender.org/add-ons/auto-copy-transforms-def/)
 [![Downloads](https://img.shields.io/github/downloads/PieroFra/auto-copy-transforms-def/total?label=downloads)](https://github.com/PieroFra/auto-copy-transforms-def/releases)
 
@@ -16,14 +16,14 @@ click e ti fa risparmiare ore di lavoro di rigging ripetitivo.
 Mappa le ossa sorgente (`MCH_`) sulle ossa di destinazione (`DEF_`, `ORG_`, ...)
 e costruisce lo stack di constraint in pochi click.
 
-[Download v1.7.0](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.0) · [Issues](https://github.com/PieroFra/auto-copy-transforms-def/issues)
+[Download Ultima Release (v1.7.0)](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.0) · [Issues](https://github.com/PieroFra/auto-copy-transforms-def/issues)
 
 ## Installazione Rapida
 
 - **Versione Blender raccomandata:** **Blender 5.2 LTS** (testata ufficialmente in locale) · **Minima:** **Blender 4.2 LTS** (`blender_manifest.toml`).
 
 1. **Blender Extensions (consigliata):** apri **Edit > Preferences > Get Extensions**, cerca **"Auto Copy Transforms DEF"** ([extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/)) e clicca **Installa**.
-2. **ZIP GitHub Release (alternativa):** scarica `auto_copy_transforms_def-1.7.0.zip` dalla [release v1.7.0](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.0) e installa da **Edit > Preferences > Get Extensions > Install from Disk...**.
+2. **ZIP GitHub Release (alternativa):** scarica l'ultimo ZIP pubblicato (`auto_copy_transforms_def-1.7.0.zip` nelle [release](https://github.com/PieroFra/auto-copy-transforms-def/releases)) oppure genera `auto_copy_transforms_def-1.7.1.zip` in locale e installa da **Edit > Preferences > Get Extensions > Install from Disk...**.
 3. Apri **3D View > Sidebar (`N`) > Auto Copy Transforms** in **Pose Mode**, imposta i token sorgente/destinazione (`MCH_` / `DEF_`), clicca **Anteprima** e poi **Applica constraint**.
 
 ## Demo Breve
@@ -44,18 +44,13 @@ Verificato in Blender `5.2.0 LTS` su `gate_scene.blend` (`2` coppie) e `audit_ri
 
 | Canale | Stato |
 |---|---|
-| **Blender Extensions** | `v1.6.1` — **Approvata e Live** su [extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/) (Min Blender `4.2.0`) |
-| **GitHub Release** | `v1.7.0` — **in preparazione**; attualmente pubblicata: [`v1.6.1`](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.6.1) (`auto_copy_transforms_def-1.6.1.zip` + `Auto_Copy_Transforms_DEF_1.6.1.rar` + SHA256) |
-| **Validata in locale** | `v1.6.1` — `944/944` controlli su `20` suite in Blender `5.2.0 LTS` (`ALL_GATES_OK`, sonda UI `77` etichette `flagged=0`, installazione pulita & upgrade `1.5.0 -> 1.6.0` verificati); `v1.7.0` in attesa del giro gate completo |
+| **Blender Extensions** | `v1.7.0` — **Approvata e Live** su [extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/) (Min Blender `4.2.0`) |
+| **GitHub Release** | [`v1.7.0`](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.0) pubblicata (`v1.7.1` impacchettata in locale come `auto_copy_transforms_def-1.7.1.zip` + SHA256, pre-pubblicazione) |
+| **Validata in locale** | `v1.7.1` — `1.179/1.179` controlli su `22` suite in Blender `5.2.0 LTS` (`ALL_GATES_OK`, sonda UI `81` etichette `flagged=0`) |
 
 ---
 
-**Novità in 1.6.0 — export provato sul file vero.** Una nuova suite esporta
-un rig con constraint baked in glTF e lo reimporta, verificando la posa osso
-per osso (round-trip MUTE/REMOVE, delta peggiore 5.36e-07). Il ripristino da
-backup JSON ora è fedele al constraint salvato, il report shear indica il
-padre responsabile e i documenti dichiarano chiaramente cosa un export
-glTF/FBX non può trasportare.
+**Novità in 1.7.0 / 1.7.1 — profili ecosistema & compensazione assi di rest SO(3).** Profili di mappatura integrati (`MIXAMO` inclusi prefissi `mixamorigN:`, `UE5_MANNEQUIN`, `RIGIFY_DEF`, `VRM_BIP`, `AUTO_RIG_PRO`, più `AUTO` e import/export JSON) abbinano rig di convenzioni diverse in tre stadi. L'opzione `compensate_rest_offset` allinea orientamenti di rest divergenti con helper nascosti `ACTD_REST_*` risolti tramite Levenberg-Marquardt adattivo multi-start su `SO(3)` (`0.0000°–0.056°` anche su scale `25:1`/`50:1`/`100:1`, assi antiparalleli `180°` e scale riflesse), verificata con mesh skinnata Mixamo-to-Rigify e round-trip `.glb` (`< 1e-4`).
 
 ![Popup Informazioni](docs/info-popup.png)
 
@@ -83,8 +78,8 @@ Tutto è pubblicato nella [pagina delle release](https://github.com/PieroFra/aut
 
 | File | Cos'è | Quando usarlo |
 |---|---|---|
-| `auto_copy_transforms_def-1.7.0.zip` | Pacchetto Blender Extension | **Consigliato**: installalo come estensione (**Edit → Preferences → Get Extensions → Install from Disk...**) |
-| `Auto_Copy_Transforms_DEF_1.7.0.rar` | Pacchetto completo | Vuoi tutto in un solo archivio: lo ZIP dell'estensione, il pacchetto dell'add-on classico (`legacy/auto_copy_transforms_def/`), la documentazione (`README.txt`, `README.it.txt`, `LEGGIMI.txt`) e la licenza (`LICENSE.txt`) |
+| `auto_copy_transforms_def-1.7.1.zip` | Pacchetto Blender Extension | **Consigliato**: installalo come estensione (**Edit → Preferences → Get Extensions → Install from Disk...**) |
+| `Auto_Copy_Transforms_DEF_1.7.1.rar` | Pacchetto completo | Vuoi tutto in un solo archivio: lo ZIP dell'estensione, il pacchetto dell'add-on classico (`legacy/auto_copy_transforms_def/`), la documentazione (`README.txt`, `README.it.txt`, `LEGGIMI.txt`) e la licenza (`LICENSE.txt`) |
 | `SHA256.txt` | Controllo integrità | Verifica il download prima di installare: confronta la SHA256 di ZIP/RAR con gli hash elencati nel file |
 | `legacy/auto_copy_transforms_def/` (dentro il RAR) | Pacchetto add-on classico | Solo uso manuale, solo per chi non usa lo ZIP: copia la cartella nella directory `scripts/addons` di Blender e riavvia Blender |
 
@@ -141,7 +136,7 @@ pesi.
 
 ### Blender 4.2+ / 5.x — Estensione (consigliata)
 
-1. Scarica `auto_copy_transforms_def-1.7.0.zip`.
+1. Scarica `auto_copy_transforms_def-1.7.1.zip` (o l'ultimo ZIP pubblicato).
 2. Apri **Edit → Preferences → Get Extensions**.
 3. Clicca la freccia in alto a destra e scegli **Install from Disk...**
 4. Seleziona lo ZIP e attiva **Auto Copy Transforms DEF**.
@@ -312,13 +307,15 @@ test_mod_std.py         multi-armatura, rinomina, registro corrotto
 test_keep_mixed_types.py  KEEP con tipi misti
 test_mod_bake.py        bake per esportazione (80 controlli)
 test_export_gltf.py     round-trip reale export glTF (23 controlli)
-test_mod_restore.py     ripristino dal backup JSON (72 controlli)
-test_hunt_bake.py       caccia avversariale: casi limite del bake
-test_hunt_m2.py         caccia avversariale: restore e export prep
+test_mod_restore.py     ripristino dal backup JSON (76 controlli)
+test_hunt_bake.py       caccia avversariale: casi limite del bake (19 controlli)
+test_hunt_m2.py         caccia avversariale: restore e export prep (16 controlli)
 test_hunt_real_rig.py   verifiche reali export/round-trip su rig (31 controlli)
+test_mod_profiles.py    profili di mappatura ecosistemi e JSON (57 controlli)
+test_mod_rest_align.py  compensazione assi di rest SO(3), ciclo di vita e glTF (172 controlli)
 ```
 
-Esegui l'audit canonico (tutte le 20 suite, con verifica di ogni
+Esegui l'audit canonico (tutte le 22 suite, con verifica di ogni
 `test_out.txt` e controllo dei conteggi attesi per suite):
 
 ```powershell
@@ -347,15 +344,16 @@ avvia Blender direttamente, ad esempio:
   --background --factory-startup --python actd_build\test_actd.py
 ```
 
-Esito dell'audit: **944/944 controlli superati, 0 falliti** (20 suite) su Blender 5.2. Il runner
+Esito dell'audit: **1.179/1.179 controlli superati, 0 falliti** (22 suite) su Blender 5.2. Il runner
 si aspetta: `test_mod1.py` 47, `test_mod2.py` 18, `test_mod3.py` 24,
 `test_mod4.py` 47, `test_func1.py` 5, `test_actd.py` 106,
 `test_mod_types.py` 49, `test_keep_mixed_types.py` 25,
 `test_mod_autoprefix.py` 35, `test_mod_learn.py` 40, `test_mod6.py` 170,
-`test_i18n.py` 65, `test_mod7.py` 50, `test_mod_std.py` 22,
-`test_mod_bake.py` 80, `test_export_gltf.py` 23, `test_mod_restore.py` 72,
-`test_hunt_bake.py` 19, `test_hunt_m2.py` 16 e
-`test_hunt_real_rig.py` 31 controlli. Le suite riportano `SUPERATO`; la storica
+`test_i18n.py` 67, `test_mod7.py` 50, `test_mod_std.py` 22,
+`test_mod_bake.py` 80, `test_export_gltf.py` 23, `test_mod_restore.py` 76,
+`test_hunt_bake.py` 19, `test_hunt_m2.py` 16,
+`test_hunt_real_rig.py` 31, `test_mod_profiles.py` 57 e
+`test_mod_rest_align.py` 172 controlli. Le suite riportano `SUPERATO`; la storica
 `test_actd.py` stampa `TUTTI I TEST SUPERATI`. Le prime quattro suite
 totalizzano 136/136.
 
@@ -374,7 +372,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File packaging\build_extension.ps1
 ```
 
-Crea `dist/auto_copy_transforms_def-1.7.0.zip` ed esegue il validatore delle
+Crea `dist/auto_copy_transforms_def-1.7.1.zip` ed esegue il validatore delle
 estensioni Blender. Usa `-Blender <percorso>` per indicare un altro eseguibile.
 Per assemblare localmente ZIP, RAR e file SHA256:
 

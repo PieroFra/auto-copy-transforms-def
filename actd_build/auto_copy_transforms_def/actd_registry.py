@@ -560,6 +560,87 @@ def _orth_y_bisector(mat3):
     return mathutils.Matrix((x_axis, y_axis, z_axis)).transposed()
 
 
+def _q_err_vec(q_dst, q_cur):
+    """Vettore errore asse*angolo sul cammino minimo fra due quaternioni."""
+    q_err = q_dst @ q_cur.inverted()
+    if q_err.w < 0.0:
+        q_err = -q_err
+    axis, ang = q_err.to_axis_angle()
+    return axis * ang
+
+
+def _lm_so3(residuo_fn, q_starts):
+    """Levenberg-Marquardt smorzato su SO(3) con multi-start.
+
+    A differenza del passo fisso (che puo' bloccarsi su assi antiparalleli a
+    180 gradi o su scale molto anisotrope), ``lam`` si adatta ad ogni
+    tentativo (diminuisce quando accetta, cresce quando rifiuta) e piu' punti
+    iniziali evitano la discontinuita' a 180 gradi.
+    """
+    id3 = mathutils.Matrix.Identity(3)
+    axes = (
+        mathutils.Vector((1.0, 0.0, 0.0)),
+        mathutils.Vector((0.0, 1.0, 0.0)),
+        mathutils.Vector((0.0, 0.0, 1.0)),
+    )
+    eps = 1e-5
+    best_q = q_starts[0].copy()
+    best_err = residuo_fn(best_q).length
+    for q0 in q_starts:
+        q_cur = q0.copy()
+        r = residuo_fn(q_cur)
+        cur_err = r.length
+        if cur_err < best_err:
+            best_q, best_err = q_cur.copy(), cur_err
+        lam = 1e-4
+        for _ in range(48):
+            if cur_err <= 1e-7:
+                break
+            cols = []
+            for ax in axes:
+                q_p = (mathutils.Quaternion(ax, eps) @ q_cur).normalized()
+                cols.append((residuo_fn(q_p) - r) / eps)
+            J = mathutils.Matrix((cols[0], cols[1], cols[2])).transposed()
+            JT = J.transposed()
+            JTJ = JT @ J
+            JTr = JT @ r
+            accepted = False
+            for _ in range(12):
+                A = JTJ + lam * id3
+                try:
+                    delta = -(A.inverted() @ JTr)
+                except ValueError:
+                    lam *= 10.0
+                    continue
+                d_len = delta.length
+                if d_len <= 1e-12:
+                    break
+                if d_len > 0.5:
+                    delta = delta * (0.5 / d_len)
+                    d_len = 0.5
+                d_axis = delta / d_len
+                q_cand = (
+                    mathutils.Quaternion(d_axis, d_len) @ q_cur
+                ).normalized()
+                r_cand = residuo_fn(q_cand)
+                cand_err = r_cand.length
+                if cand_err < cur_err:
+                    q_cur, r, cur_err = q_cand, r_cand, cand_err
+                    if cur_err < best_err:
+                        best_q, best_err = q_cur.copy(), cur_err
+                    lam = max(1e-8, lam * 0.25)
+                    accepted = True
+                    break
+                lam *= 10.0
+                if lam > 1e8:
+                    break
+            if not accepted:
+                break
+        if best_err <= 1e-7:
+            break
+    return best_q
+
+
 def _solve_rest_helper_rot(target_obj, arm_obj, dst_bone, con_type):
     """Rotazione di rest da dare all'helper della coppia sorgente/destinazione.
 
@@ -567,16 +648,19 @@ def _solve_rest_helper_rot(target_obj, arm_obj, dst_bone, con_type):
     sulla propria posa di rest, l'helper deve avere l'orientamento che, visto
     dall'armatura della destinazione, coincide con quello di rest. Con scale
     uniformi basta ``q_local`` (la moltiplicazione di quaternioni usata fin
-    dalla 1.7.0); con scale non uniformi si ragiona sulle matrici 3x3, perche'
-    il quaternione di una matrice scalata non e' la rotazione copiata:
+    dalla 1.7.0); con scale non uniformi o riflesse si ragiona sulle matrici
+    3x3, perche' il quaternione di una matrice scalata non e' la rotazione
+    copiata:
 
-    - COPY_ROTATION copia solo la rotazione: si fissa l'asse Y locale (la sola
-      direzione che testa e coda possono esprimere) e si cerca il roll, con una
-      griglia piu' 16 iterazioni di rifinitura, che porta la rotazione copiata
-      su quella di rest;
-    - COPY_TRANSFORMS copia la matrice intera: si itera l'aggiornamento
-      coniugato e smorzato dell'errore di rotazione, tenendo la soluzione con
-      l'errore minore fra quelle visitate.
+    - COPY_ROTATION copia solo la rotazione: Levenberg-Marquardt su SO(3) cerca
+      la rotazione di mondo che produce ``q_dst`` in destinazione, poi su
+      ``T3`` positivo fissa l'asse Y locale e rifinisce il roll (64 campioni +
+      32 iterazioni ternarie sull'errore finale in destinazione), mentre con
+      scala sorgente riflessa (``det(T3) < 0``) ottimizza direttamente contro
+      la valutazione Euler di Blender;
+    - COPY_TRANSFORMS (e i tipi su matrice intera) usano Levenberg-Marquardt
+      su SO(3) direttamente contro ``D3^-1 @ T3``, cosi' convergono anche con
+      scale estreme (25:1, 50:1, 100:1) e assi antiparalleli.
 
     Con matrici singolari (scala nulla su un asse) una rotazione migliore non
     e' definita e si ricade su ``q_local``.
@@ -600,67 +684,47 @@ def _solve_rest_helper_rot(target_obj, arm_obj, dst_bone, con_type):
     if con_type == 'COPY_ROTATION':
         d3_inv = D3.inverted()
         s_diag = mathutils.Matrix.Diagonal((D3 @ dst_bone.matrix_local.to_3x3()).to_scale())
-        id3 = mathutils.Matrix.Identity(3)
-        axes = (
-            mathutils.Vector((1.0, 0.0, 0.0)),
-            mathutils.Vector((0.0, 1.0, 0.0)),
-            mathutils.Vector((0.0, 0.0, 1.0)),
-        )
 
         def _residuo(q):
             q_cur = (d3_inv @ q.to_matrix() @ s_diag).to_quaternion()
-            q_err = q_dst @ q_cur.inverted()
-            if q_err.w < 0.0:
-                q_err = -q_err
-            axis, ang = q_err.to_axis_angle()
-            return axis * ang
+            return _q_err_vec(q_dst, q_cur)
 
-        # Gauss-Newton smorzato su SO(3): gestisce anche scale non uniformi estreme (25:1+).
-        eps = 1e-5
-        lam = 1e-6
-        q_tar = q_world.copy()
-        r = _residuo(q_tar)
-        cur_err = r.length
-        best_q = q_tar.copy()
-        best_err = cur_err
-        for _ in range(32):
-            if cur_err <= 1e-7:
-                break
-            cols = []
-            for ax in axes:
-                q_p = (mathutils.Quaternion(ax, eps) @ q_tar).normalized()
-                cols.append((_residuo(q_p) - r) / eps)
-            J = mathutils.Matrix((cols[0], cols[1], cols[2])).transposed()
-            JT = J.transposed()
-            A = JT @ J + lam * id3
-            try:
-                delta = -(A.inverted() @ (JT @ r))
-            except ValueError:
-                break
-            d_len = delta.length
-            if d_len <= 1e-12:
-                break
-            if d_len > 0.5:
-                delta = delta * (0.5 / d_len)
-                d_len = 0.5
-            d_axis = delta / d_len
-            accepted = False
-            alpha = 1.0
-            for _ in range(6):
-                q_cand = (mathutils.Quaternion(d_axis, d_len * alpha) @ q_tar).normalized()
-                r_cand = _residuo(q_cand)
-                cand_err = r_cand.length
-                if cand_err < cur_err:
-                    q_tar, r, cur_err = q_cand, r_cand, cand_err
-                    if cur_err < best_err:
-                        best_q, best_err = q_tar.copy(), cur_err
-                    accepted = True
-                    break
-                alpha *= 0.5
-            if not accepted:
-                break
-        q_tar = best_q
-        r_target = q_tar.to_matrix()
+        q_d3_guess = (D3 @ q_dst.to_matrix()).to_quaternion()
+        starts = [
+            q_world,
+            q_d3_guess,
+            (mathutils.Quaternion((1.0, 0.0, 0.0), math.pi) @ q_world).normalized(),
+            (mathutils.Quaternion((0.0, 1.0, 0.0), math.pi) @ q_world).normalized(),
+        ]
+        best_q = _lm_so3(_residuo, starts)
+        r_target = best_q.to_matrix()
+
+        # Scala sorgente riflessa (det < 0): Blender scompone world_src
+        # portando il segno fuori dalla rotazione oggetto e poi estrae Euler
+        # XYZ dal bisector Y invertito.
+        if T3.determinant() < 0.0:
+            _, q_ob, s_ob = world_src.decompose()
+            T3_eff = q_ob.to_matrix() @ mathutils.Matrix.Diagonal(
+                (abs(s_ob.x), abs(s_ob.y), abs(s_ob.z))
+            )
+
+            def _residuo_neg(q):
+                r_w = (
+                    _orth_y_bisector(T3_eff @ q.to_matrix()) * -1.0
+                ).to_euler('XYZ').to_matrix()
+                q_cur = (d3_inv @ r_w @ s_diag).to_quaternion()
+                return _q_err_vec(q_dst, q_cur)
+
+            q_start_neg = q_ob.inverted() @ best_q
+            neg_starts = [
+                q_local,
+                q_start_neg,
+                (mathutils.Quaternion((1.0, 0.0, 0.0), math.pi) @ q_start_neg).normalized(),
+                (mathutils.Quaternion((0.0, 1.0, 0.0), math.pi) @ q_start_neg).normalized(),
+                (mathutils.Quaternion((0.0, 0.0, 1.0), math.pi) @ q_start_neg).normalized(),
+            ]
+            return _lm_so3(_residuo_neg, neg_starts).to_matrix()
+
         y_loc = T3.inverted() @ r_target.col[1].to_3d()
         if y_loc.length <= _SCALA_MINIMA:
             return q_local.to_matrix()
@@ -668,25 +732,27 @@ def _solve_rest_helper_rot(target_obj, arm_obj, dst_bone, con_type):
         # Base di partenza con l'asse Y gia' sulla direzione scelta: il roll
         # deve cercare solo il giro attorno a quell'asse.
         base = y_loc.to_track_quat('Y', 'Z').to_matrix()
-        q_target = r_target.to_quaternion()
 
         def _errore_roll(angolo):
             rot = mathutils.Matrix.Rotation(angolo, 3, y_loc) @ base
-            return _errore(_orth_y_bisector(T3 @ rot).to_quaternion(), q_target)
+            r_w = _orth_y_bisector(T3 @ rot)
+            return _errore((d3_inv @ r_w @ s_diag).to_quaternion(), q_dst)
 
-        passo = (2.0 * math.pi) / 16.0
+        n_grid = 64
+        passo = (2.0 * math.pi) / n_grid
         migliore = -math.pi
         errore_minimo = _errore_roll(migliore)
-        for indice in range(1, 16):
+        for indice in range(1, n_grid):
             angolo = -math.pi + passo * indice
             errore = _errore_roll(angolo)
             if errore < errore_minimo:
                 errore_minimo = errore
                 migliore = angolo
-        # 16 iterazioni di rifinitura ternaria dentro il passo della griglia.
+        # 32 iterazioni di rifinitura ternaria dentro il passo della griglia:
+        # mantiene la precisione sub-millesimale anche a scale 100:1.
         basso = migliore - passo
         alto = migliore + passo
-        for _ in range(16):
+        for _ in range(32):
             terzo = (alto - basso) / 3.0
             primo = basso + terzo
             secondo = alto - terzo
@@ -698,27 +764,22 @@ def _solve_rest_helper_rot(target_obj, arm_obj, dst_bone, con_type):
             0.5 * (basso + alto), 3, y_loc
         ) @ base
 
-    # COPY_TRANSFORMS (e i tipi che copiano la matrice intera): l'incognita e'
-    # la rotazione locale dell'helper, il bersaglio la rotazione di rest della
-    # destinazione vista attraverso ``D3^-1 @ T3``.
+    # COPY_TRANSFORMS (e i tipi che copiano la matrice intera): Levenberg-
+    # Marquardt su SO(3) diretto rispetto a ``D3^-1 @ T3``.
     M = D3.inverted() @ T3
-    migliore = q_local.copy()
-    errore_minimo = _errore((M @ migliore.to_matrix()).to_quaternion(), q_dst)
-    corrente = q_local.copy()
-    for _ in range(64):
-        q_copiata = (M @ corrente.to_matrix()).to_quaternion()
-        errore = _errore(q_copiata, q_dst)
-        if errore < errore_minimo:
-            errore_minimo = errore
-            migliore = corrente.copy()
-            if errore <= 1e-12:
-                break
-        # Errore misurato in uscita, coniugato in spazio locale: con la
-        # matrice scalata la correzione a destra non e' la stessa rotazione.
-        q_errore = q_dst @ q_copiata.inverted()
-        correzione = q_copiata.inverted() @ q_errore @ q_copiata
-        corrente = corrente.slerp(corrente @ correzione, 0.9)
-    return migliore.to_matrix()
+
+    def _residuo_ct(q):
+        q_cur = (M @ q.to_matrix()).to_quaternion()
+        return _q_err_vec(q_dst, q_cur)
+
+    q_inv_m = (M.inverted() @ q_dst.to_matrix()).to_quaternion()
+    starts_ct = [
+        q_local,
+        q_inv_m,
+        (mathutils.Quaternion((1.0, 0.0, 0.0), math.pi) @ q_local).normalized(),
+        (mathutils.Quaternion((0.0, 1.0, 0.0), math.pi) @ q_local).normalized(),
+    ]
+    return _lm_so3(_residuo_ct, starts_ct).to_matrix()
 
 
 def _ensure_rest_helpers(target_obj, arm_obj, specs, con_type='COPY_TRANSFORMS'):

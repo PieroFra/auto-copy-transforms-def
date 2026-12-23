@@ -219,7 +219,7 @@ _REPORT_PATTERNS = (
     (re.compile(
         r"^Verifica: (\d+) errori, (\d+) avvisi, (\d+) suggerimenti\.$"),
      r"Check: \1 errors, \2 warnings, \3 suggestions."),
-    (re.compile(r"^Nessuna osso selezionato in Pose Mode\.$"),
+    (re.compile(r"^Nessun osso selezionato in Pose Mode\.$"),
      r"No bone selected in Pose Mode."),
     (re.compile(r"^Applicazione annullata: nessun osso selezionato\.$"),
      r"Apply cancelled: no bone selected."),
@@ -320,6 +320,13 @@ _REPORT_PATTERNS = (
      r"JSON profile saved: \1"),
     (re.compile(r"^Profilo JSON importato: (.+)$"),
      r"JSON profile imported: \1"),
+    (re.compile(
+        r"^Compensazione assi rest con spazio target '(.+)': l'helper "
+        r"e' figlio dell'osso sorgente e in questo spazio non "
+        r"trasmette l'animazione \(usa WORLD\)\.$"),
+     r"Rest-axis compensation with target space '\1': the helper is "
+     r"parented to the source bone and does not carry animation in this "
+     r"space (use WORLD)."),
 )
 
 

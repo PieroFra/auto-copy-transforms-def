@@ -5,7 +5,7 @@
 [![Release](https://img.shields.io/github/v/release/PieroFra/auto-copy-transforms-def)](https://github.com/PieroFra/auto-copy-transforms-def/releases/latest)
 [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Blender](https://img.shields.io/badge/Blender-4.2%2B-blue)](https://www.blender.org/)
-[![Version](https://img.shields.io/badge/version-1.7.0-green.svg)](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.0)
+[![Version](https://img.shields.io/badge/version-1.7.1-green.svg)](https://github.com/PieroFra/auto-copy-transforms-def/releases)
 [![Blender Extensions](https://img.shields.io/badge/Blender_Extensions-auto--copy--transforms--def-orange?logo=blender)](https://extensions.blender.org/add-ons/auto-copy-transforms-def/)
 [![Downloads](https://img.shields.io/github/downloads/PieroFra/auto-copy-transforms-def/total?label=downloads)](https://github.com/PieroFra/auto-copy-transforms-def/releases)
 
@@ -16,14 +16,14 @@ few clicks and save hours of repetitive rigging work.
 Map source bones (`MCH_`) to destination bones (`DEF_`, `ORG_`, ...) and build
 the constraint stack in a few clicks.
 
-[Download v1.7.0](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.0) · [Issues](https://github.com/PieroFra/auto-copy-transforms-def/issues)
+[Download Latest Release (v1.7.0)](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.0) · [Issues](https://github.com/PieroFra/auto-copy-transforms-def/issues)
 
 ## Quick Install
 
 - **Recommended Blender Version:** **Blender 5.2 LTS** (officially tested locally) · **Minimum:** **Blender 4.2 LTS** (`blender_manifest.toml`).
 
 1. **Blender Extensions (Recommended):** open **Edit > Preferences > Get Extensions**, search **"Auto Copy Transforms DEF"** ([extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/)), and click **Install**.
-2. **GitHub Release ZIP (Alternative):** download `auto_copy_transforms_def-1.7.0.zip` from [v1.7.0](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.0) and install via **Edit > Preferences > Get Extensions > Install from Disk...**.
+2. **GitHub Release ZIP (Alternative):** download the latest published ZIP (`auto_copy_transforms_def-1.7.0.zip` on [Releases](https://github.com/PieroFra/auto-copy-transforms-def/releases)) or build `auto_copy_transforms_def-1.7.1.zip` locally and install via **Edit > Preferences > Get Extensions > Install from Disk...**.
 3. Open **3D View > Sidebar (`N`) > Auto Copy Transforms** in **Pose Mode**, set source/destination tokens (`MCH_` / `DEF_`), click **Preview**, then **Apply constraints**.
 
 ## Short Demo
@@ -45,17 +45,12 @@ Verified in Blender `5.2.0 LTS` on `gate_scene.blend` (`2` pairs) and `audit_rig
 | Channel | Status |
 |---|---|
 | **Blender Extensions** | `v1.7.0` — **Approved & Live** on [extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/) (Min Blender `4.2.0`) |
-| **GitHub Release** | [`v1.7.0`](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.0) (`auto_copy_transforms_def-1.7.0.zip` + SHA256) |
-| **Local Validated** | `v1.7.0` — `1,130` checks on Blender `5.2.0 LTS` (CI green on `4.2` & `5.2`) |
+| **GitHub Release** | [`v1.7.0`](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.0) published (`v1.7.1` packaged locally as `auto_copy_transforms_def-1.7.1.zip` + SHA256, pre-publish) |
+| **Local Validated** | `v1.7.1` — `1,179/1,179` checks across `22` suites on Blender `5.2.0 LTS` (`ALL_GATES_OK`, UI probe `81` labels `flagged=0`) |
 
 ---
 
-**New in 1.6.0 — export proven for real.** A new suite exports a rigged
-character with baked constraints to glTF and re-imports it, verifying the pose
-bone by bone (round-trip MUTE/REMOVE, worst-case delta 5.36e-07). Restoring
-from a backup JSON is now faithful to the constraint that was saved, the
-shear report names the parent bone at fault, and the docs state plainly what
-a glTF/FBX export cannot carry.
+**New in 1.7.0 / 1.7.1 — ecosystem profiles & SO(3) rest-axis compensation.** Built-in ecosystem mapping profiles (`MIXAMO` including numbered `mixamorigN:`, `UE5_MANNEQUIN`, `RIGIFY_DEF`, `VRM_BIP`, `AUTO_RIG_PRO`, plus `AUTO` and JSON pair import/export) pair rigs across conventions in three stages. Optional `compensate_rest_offset` aligns differing rest orientations via hidden `ACTD_REST_*` helpers solved with an adaptive multi-start Levenberg-Marquardt `SO(3)` solver (`0.0000°–0.056°` error even under `25:1`/`50:1`/`100:1` non-uniform, `180°` antiparallel, and reflected scales), verified end-to-end on a 12-bone Mixamo-to-Rigify skinned mesh + `.glb` round-trip (`< 1e-4`).
 
 ![Info popup](docs/info-popup-en.png)
 
@@ -83,8 +78,8 @@ Everything is published on the [release page](https://github.com/PieroFra/auto-c
 
 | File | What it is | Use it when |
 |---|---|---|
-| `auto_copy_transforms_def-1.7.0.zip` | Blender Extension package | **Recommended**: install it as an extension (**Edit → Preferences → Get Extensions → Install from Disk...**) |
-| `Auto_Copy_Transforms_DEF_1.7.0.rar` | Complete package | You want everything in one archive: the extension ZIP, the legacy classic add-on package (`legacy/auto_copy_transforms_def/`), the documentation (`README.txt`, `README.it.txt`, `LEGGIMI.txt`) and the license (`LICENSE.txt`) |
+| `auto_copy_transforms_def-1.7.1.zip` | Blender Extension package | **Recommended**: install it as an extension (**Edit → Preferences → Get Extensions → Install from Disk...**) |
+| `Auto_Copy_Transforms_DEF_1.7.1.rar` | Complete package | You want everything in one archive: the extension ZIP, the legacy classic add-on package (`legacy/auto_copy_transforms_def/`), the documentation (`README.txt`, `README.it.txt`, `LEGGIMI.txt`) and the license (`LICENSE.txt`) |
 | `SHA256.txt` | Integrity check | Verify the download before installing: compare the SHA256 of the ZIP/RAR with the hashes listed in the file |
 | `legacy/auto_copy_transforms_def/` (inside the RAR) | Classic add-on package | Manual use only, only if you do not use the ZIP: copy the folder into Blender's `scripts/addons` directory and restart Blender |
 
@@ -140,7 +135,7 @@ the 1.6.0 glTF round-trip holds for deform bones with weights.
 
 ### Blender 4.2+ / 5.x — Extension (recommended)
 
-1. Download `auto_copy_transforms_def-1.7.0.zip`.
+1. Download `auto_copy_transforms_def-1.7.1.zip` (or the latest release ZIP).
 2. Open **Edit → Preferences → Get Extensions**.
 3. Click the arrow in the top-right corner and choose **Install from Disk...**
 4. Select the ZIP and enable **Auto Copy Transforms DEF**.
@@ -310,13 +305,15 @@ test_mod_std.py         multi-armature, rename, corrupt registry
 test_keep_mixed_types.py  KEEP with mixed constraint types
 test_mod_bake.py        bake for export (80 checks)
 test_export_gltf.py     real glTF export round-trip (23 checks)
-test_mod_restore.py     restore from backup JSON (72 checks)
-test_hunt_bake.py       adversarial hunt: bake edge cases
-test_hunt_m2.py         adversarial hunt: restore and export prep
+test_mod_restore.py     restore from backup JSON (76 checks)
+test_hunt_bake.py       adversarial hunt: bake edge cases (19 checks)
+test_hunt_m2.py         adversarial hunt: restore and export prep (16 checks)
 test_hunt_real_rig.py   real rig export/round-trip checks (31 checks)
+test_mod_profiles.py    ecosystem mapping profiles and JSON (57 checks)
+test_mod_rest_align.py  rest-axis SO(3) alignment, lifecycle and glTF (172 checks)
 ```
 
-Run the canonical audit (all 20 suites, with each `test_out.txt`
+Run the canonical audit (all 22 suites, with each `test_out.txt`
 checked and the expected per-suite counts enforced):
 
 ```powershell
@@ -344,15 +341,16 @@ invoke Blender directly, for example:
   --background --factory-startup --python actd_build\test_actd.py
 ```
 
-Audit status: **944/944 checks passed, 0 failures** (20 suites) on Blender 5.2. The runner
+Audit status: **1,179/1,179 checks passed, 0 failures** (22 suites) on Blender 5.2. The runner
 expects: `test_mod1.py` 47, `test_mod2.py` 18, `test_mod3.py` 24,
 `test_mod4.py` 47, `test_func1.py` 5, `test_actd.py` 106,
 `test_mod_types.py` 49, `test_keep_mixed_types.py` 25,
 `test_mod_autoprefix.py` 35, `test_mod_learn.py` 40, `test_mod6.py` 170,
-`test_i18n.py` 65, `test_mod7.py` 50, `test_mod_std.py` 22,
-`test_mod_bake.py` 80, `test_export_gltf.py` 23, `test_mod_restore.py` 72,
-`test_hunt_bake.py` 19, `test_hunt_m2.py` 16 and
-`test_hunt_real_rig.py` 31. The suites report `SUPERATO` (the historical
+`test_i18n.py` 67, `test_mod7.py` 50, `test_mod_std.py` 22,
+`test_mod_bake.py` 80, `test_export_gltf.py` 23, `test_mod_restore.py` 76,
+`test_hunt_bake.py` 19, `test_hunt_m2.py` 16,
+`test_hunt_real_rig.py` 31, `test_mod_profiles.py` 57 and
+`test_mod_rest_align.py` 172. The suites report `SUPERATO` (the historical
 `test_actd.py` reports `TUTTI I TEST SUPERATI`). The first four suites total
 136/136.
 
@@ -372,7 +370,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File packaging\build_extension.ps1
 ```
 
-It creates `dist/auto_copy_transforms_def-1.7.0.zip` and runs Blender's
+It creates `dist/auto_copy_transforms_def-1.7.1.zip` and runs Blender's
 extension validator. Pass `-Blender <path>` to use a different Blender
 executable. To assemble the ZIP, RAR and SHA256 sidecars locally, run:
 

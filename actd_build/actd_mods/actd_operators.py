@@ -177,7 +177,10 @@ class ACTD_OT_learn_pattern(Operator):
             return {'CANCELLED'}
 
         regole = [
-            _infer_token_rule(pb.name, con.subtarget)
+            _infer_token_rule(
+                pb.name,
+                _registry_entry(arm_obj, pb, con.name).get("bone") or con.subtarget,
+            )
             for pb, con in candidati
         ]
         regola = _majority_token_rule(regole)
@@ -739,18 +742,31 @@ class ACTD_OT_apply(Operator):
                             continue
                         if esistenti:
                             # UPDATE: si riusa l'helper gia' registrato, ma solo
-                            # se esiste ancora nell'armatura sorgente.
+                            # se vive sullo stesso oggetto sorgente attuale e
+                            # esiste ancora tra le sue ossa (evita furti fra
+                            # armature quando si cambia source_object).
                             voce = _registry_entry(
                                 arm_obj, pose_bone, esistenti[0].name
                             )
                             helper_esistente = voce.get("helper_bone", "")
-                            if helper_esistente in target_bones:
+                            helper_obj_reg = voce.get("helper_obj") or arm_obj.name
+                            if (helper_esistente
+                                    and helper_obj_reg == target_obj.name
+                                    and helper_esistente in target_bones):
                                 existing_helper = helper_esistente
 
                 helper_specs.append((res.dest, res.source, existing_helper))
             helper_map = _ensure_rest_helpers(
                 target_obj, arm_obj, helper_specs, con_type=con_type
             )
+            if (helper_map and getattr(settings, "target_space", 'WORLD')
+                    in ('LOCAL', 'LOCAL_WITH_PARENT')):
+                warnings.append(
+                    "Compensazione assi rest con spazio target '%s': l'helper "
+                    "e' figlio dell'osso sorgente e in questo spazio non "
+                    "trasmette l'animazione (usa WORLD)."
+                    % settings.target_space
+                )
 
         # Stessa classificazione anche per la rimozione: in 'GENERATED_ONLY' un
         # constraint fuori dal registro resta sull'osso, come dice il backup.
@@ -900,6 +916,8 @@ class ACTD_OT_apply(Operator):
             if settings.avoid_duplicates:
                 duplicate = _find_matching_copy(pose_bone, target_obj, eff_subtarget, settings)
                 if duplicate is not None:
+                    if h_bone:
+                        cleanup_helpers.add((target_obj.name, h_bone))
                     skipped += 1
                     warnings.append(
                         f"Osso '{res.dest}': esiste già un constraint manuale equivalente."

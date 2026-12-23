@@ -296,6 +296,21 @@ try:
           addon._translate_report_text(report)
           == "Valid pairs: 3\nSource bones without match: 0",
           addon._translate_report_text(report))
+    check("report 'Nessun osso selezionato in Pose Mode.' tradotto in inglese",
+          addon._translate_report_text("Nessun osso selezionato in Pose Mode.")
+          == "No bone selected in Pose Mode.",
+          addon._translate_report_text("Nessun osso selezionato in Pose Mode."))
+    check("avviso compensazione rest con spazio LOCAL tradotto in inglese",
+          addon._translate_report_text(
+              "Compensazione assi rest con spazio target 'LOCAL': l'helper "
+              "e' figlio dell'osso sorgente e in questo spazio non "
+              "trasmette l'animazione (usa WORLD)."
+          ).startswith("Rest-axis compensation with target space 'LOCAL':"),
+          addon._translate_report_text(
+              "Compensazione assi rest con spazio target 'LOCAL': l'helper "
+              "e' figlio dell'osso sorgente e in questo spazio non "
+              "trasmette l'animazione (usa WORLD)."
+          ))
 
     # Messaggi della diagnostica e prefissi di livello
     check("diagnostica tradotta (testo dinamico)",

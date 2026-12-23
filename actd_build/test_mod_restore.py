@@ -770,6 +770,47 @@ except Exception:
     FAIL.append("R18 eccezione")
 
 # ---------------------------------------------------------------------------
+print("\n[R19] bake_generated(REMOVE) -> restore_backup preserva campi estesi", flush=True)
+try:
+    reset_scene()
+    cleanup_backups()
+    src = make_armature("Src", ["MCH_a", "MCH_b"])
+    dst = make_armature("Dst", ["DEF_a", "DEF_b"])
+    s = settings(src)
+    s.source_token = "MCH_"
+    s.dest_token = "DEF_"
+    s.constraint_type = 'COPY_TRANSFORMS'
+    s.remove_target_shear = True
+    activate(dst, pose=True)
+    res_app = bpy.ops.actd.apply_transforms()
+    dst.pose.bones["DEF_a"].constraints[0].head_tail = 0.4
+    s.constraint_type = 'COPY_LOCATION'
+    s.use_offset = True
+    res_app2 = bpy.ops.actd.apply_transforms()
+    check("R19 apply multiplo FINISHED",
+          res_app == {'FINISHED'} and res_app2 == {'FINISHED'}, (res_app, res_app2))
+    s.bake_after = 'REMOVE'
+    res_bake = bpy.ops.actd.bake_generated()
+    check("R19 bake REMOVE FINISHED", res_bake == {'FINISHED'}, res_bake)
+    backups = sorted(glob.glob(backup_pattern()))
+    res_rest = bpy.ops.actd.restore_backup(filepath=backups[-1])
+    check("R19 restore FINISHED", res_rest == {'FINISHED'}, res_rest)
+    cons_a = dst.pose.bones["DEF_a"].constraints
+    ct_a = next((c for c in cons_a if c.type == 'COPY_TRANSFORMS'), None)
+    loc_a = next((c for c in cons_a if c.type == 'COPY_LOCATION'), None)
+    check("R19 remove_target_shear, head_tail e use_offset preservati",
+          ct_a is not None and ct_a.remove_target_shear is True
+          and abs(ct_a.head_tail - 0.4) < 1e-5
+          and loc_a is not None and loc_a.use_offset is True,
+          (None if ct_a is None else (ct_a.remove_target_shear, ct_a.head_tail),
+           None if loc_a is None else loc_a.use_offset))
+    cleanup_backups()
+except Exception:
+    import traceback
+    traceback.print_exc()
+    FAIL.append("R19 eccezione")
+
+# ---------------------------------------------------------------------------
 print("\n===== RIEPILOGO TEST MODULO RESTORE =====", flush=True)
 print("Passati: %d" % len(OK), flush=True)
 print("Falliti: %d" % len(FAIL), flush=True)

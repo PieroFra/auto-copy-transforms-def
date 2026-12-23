@@ -27,23 +27,23 @@ $allSuites = @(
     @{ Name = 'test_mod_autoprefix.py'; Expected = 35 },
     @{ Name = 'test_mod_learn.py'; Expected = 40 },
     @{ Name = 'test_mod6.py'; Expected = 170 },
-    @{ Name = 'test_i18n.py'; Expected = 65 },
+    @{ Name = 'test_i18n.py'; Expected = 67 },
     @{ Name = 'test_mod7.py'; Expected = 50 },
     @{ Name = 'test_mod_std.py'; Expected = 22 },
     @{ Name = 'test_mod_bake.py'; Expected = 80 },
     @{ Name = 'test_export_gltf.py'; Expected = 23 },
-    @{ Name = 'test_mod_restore.py'; Expected = 72 },
+    @{ Name = 'test_mod_restore.py'; Expected = 76 },
     @{ Name = 'test_hunt_bake.py'; Expected = 19 },
     @{ Name = 'test_hunt_m2.py'; Expected = 16 },
     @{ Name = 'test_hunt_real_rig.py'; Expected = 31 },
-    @{ Name = 'test_mod_profiles.py'; Expected = 53 },
-    @{ Name = 'test_mod_rest_align.py'; Expected = 137 }
+    @{ Name = 'test_mod_profiles.py'; Expected = 57 },
+    @{ Name = 'test_mod_rest_align.py'; Expected = 172 }
 )
-# Totale atteso delle 22 suite: 1134 controlli.
+# Totale atteso delle 22 suite: 1179 controlli.
 $expectedTotalAll = 0
 foreach ($suite in $allSuites) { $expectedTotalAll += $suite.Expected }
-if ($expectedTotalAll -ne 1134) {
-    throw "Totale atteso del full-run non valido: $expectedTotalAll (attesi 1134)"
+if ($expectedTotalAll -ne 1179) {
+    throw "Totale atteso del full-run non valido: $expectedTotalAll (attesi 1179)"
 }
 $validateAll = -not $PSBoundParameters.ContainsKey('Suites') -or [string]::IsNullOrWhiteSpace($Suites)
 $selectedSuites = @()

@@ -299,6 +299,12 @@ def _bake_backup_rows(arm_obj, pose_bones):
                 "generato": True,
                 "timestamp": stamp,
             }
+            # Schema esteso (M6): proprieta' aggiuntive supportate dal tipo di
+            # constraint, cosi' il restore dopo bake REMOVE le ripristina come
+            # nel backup REPLACE.
+            for campo in ("use_offset", "remove_target_shear", "head_tail"):
+                if hasattr(con, campo):
+                    row[campo] = getattr(con, campo)
             # Solo le voci agganciate a un helper portano i campi dell'helper:
             # il ripristino ricrea l'osso e ripunta il subtarget.
             if reg_entry.get("helper_bone"):

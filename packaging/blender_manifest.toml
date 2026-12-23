@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "auto_copy_transforms_def"
-version = "1.7.0"
+version = "1.7.1"
 name = "Auto Copy Transforms DEF"
 tagline = "Batch bone constraints & cross-armature wiring, preview and bake"
 maintainer = "Pierfrancesco Diodato"

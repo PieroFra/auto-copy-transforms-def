@@ -444,6 +444,28 @@ try:
           (creati, attesi))
     check("apply end-to-end: registro dei generati scritto",
           bool(addon._read_registry(dst)), addon._read_registry(dst))
+
+    # Regressioni v1.7.1: token default MCH_/DEF_ + osso omonimo isolato + mixamorigN:
+    _src, _dst, ris_stray = scenario(
+        ["mixamorig:Hips", "mixamorig:LeftArm", "MCH_stray"],
+        ["DEF-spine", "DEF-upper_arm.L", "DEF_stray"],
+        src_token="MCH_", dst_token="DEF_", profile='MIXAMO')
+    p_stray = coppie(ris_stray)
+    check("MIXAMO cross-armature con MCH_/DEF_ di default non esclude le ossa Mixamo",
+          p_stray.get("mixamorig:Hips") == "DEF-spine"
+          and p_stray.get("mixamorig:LeftArm") == "DEF-upper_arm.L", p_stray)
+    check("MIXAMO cross-armature conserva anche lo stadio 2 sui token",
+          p_stray.get("MCH_stray") == "DEF_stray", p_stray)
+
+    _src, _dst, ris_num = scenario(
+        ["mixamorig1:Hips", "mixamorig2:LeftArm"],
+        ["DEF-spine", "DEF-upper_arm.L"],
+        profile='MIXAMO')
+    p_num = coppie(ris_num)
+    check("MIXAMO gestisce prefissi numerati mixamorig1:Hips",
+          p_num.get("mixamorig1:Hips") == "DEF-spine", p_num)
+    check("MIXAMO gestisce prefissi numerati mixamorig2:LeftArm",
+          p_num.get("mixamorig2:LeftArm") == "DEF-upper_arm.L", p_num)
 except Exception:
     traceback.print_exc()
     FAIL.append("ECCEZIONE: " + traceback.format_exc().strip().splitlines()[-1])

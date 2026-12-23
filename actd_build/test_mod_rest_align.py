@@ -952,6 +952,362 @@ with tempfile.TemporaryDirectory(prefix="actd_rest_") as tmpdir:
         traceback.print_exc()
         FAIL.append("[7b] eccezione")
 
+    # -----------------------------------------------------------------------
+    print("\n[7c] Regressioni solver SO(3) e ciclo di vita helper (v1.7.1)", flush=True)
+    try:
+        def errore_locale_gradi_7c(arm_obj, bone_name, frame=1):
+            ev = oggetto_eval(arm_obj, frame)
+            q_eval = ev.pose.bones[bone_name].matrix.to_quaternion()
+            q_rest = arm_obj.data.bones[bone_name].matrix_local.to_quaternion()
+            return angolo_fra_quat(q_eval, q_rest)
+
+        # 7c.1 - COPY_ROTATION con scale estreme su ENTRAMBE le armature (src 50y + dst 25z)
+        reset_scene()
+        src = make_armature("Src", [("MCH_diag", (0.0, 0.0, 0.0), (0.5, 0.7, 0.5), None, 90.0)])
+        dst = make_armature("Dst", [("DEF_diag", (0.0, 0.0, 0.0), (0.5, 0.7, 0.5), None, 0.0)])
+        src.scale = (1.0, 50.0, 1.0)
+        src.rotation_euler = (0.2, -0.3, 0.6)
+        dst.scale = (1.0, 1.0, 25.0)
+        dst.rotation_euler = (-0.1, 0.25, -0.4)
+        bpy.context.view_layer.update()
+        s = base_settings(src)
+        s.constraint_type = 'COPY_ROTATION'
+        s.compensate_rest_offset = True
+        activate(dst, pose=True)
+        res_7c1 = bpy.ops.actd.apply_transforms()
+        err_7c1 = errore_locale_gradi_7c(dst, "DEF_diag", 1)
+        check("7c.1 CR src 50y+dst 25z FINISHED", res_7c1 == {'FINISHED'}, res_7c1)
+        check("7c.1 CR src 50y+dst 25z errore < 0.1 deg", err_7c1 < SOGLIA_REST, err_7c1)
+
+        # 7c.2 - COPY_ROTATION con dst 100x
+        reset_scene()
+        src = make_armature("Src", [("MCH_diag", (0.0, 0.0, 0.0), (0.5, 0.7, 0.5), None, 90.0)])
+        dst = make_armature("Dst", [("DEF_diag", (0.0, 0.0, 0.0), (0.5, 0.7, 0.5), None, 0.0)])
+        src.scale = (2.0, 0.5, 1.5)
+        src.rotation_euler = (0.2, -0.3, 0.6)
+        dst.scale = (100.0, 1.0, 1.0)
+        dst.rotation_euler = (-0.1, 0.25, -0.4)
+        bpy.context.view_layer.update()
+        s = base_settings(src)
+        s.constraint_type = 'COPY_ROTATION'
+        s.compensate_rest_offset = True
+        activate(dst, pose=True)
+        res_7c2 = bpy.ops.actd.apply_transforms()
+        err_7c2 = errore_locale_gradi_7c(dst, "DEF_diag", 1)
+        check("7c.2 CR dst 100x FINISHED", res_7c2 == {'FINISHED'}, res_7c2)
+        check("7c.2 CR dst 100x errore < 0.1 deg", err_7c2 < SOGLIA_REST, err_7c2)
+
+        # 7c.3 - COPY_ROTATION assi antiparalleli 180 deg su osso diagonale + 25x
+        reset_scene()
+        src = make_armature("Src", [
+            ("MCH_a1", (0.0, 0.0, 0.0), (0.0, 1.0, 0.0), None, 0.0),
+            ("MCH_a2", (1.0, 0.0, 0.0), (1.0, 0.0, 1.0), None, 45.0),
+        ])
+        dst = make_armature("Dst", [
+            ("DEF_a1", (0.0, 0.0, 0.0), (0.0, -1.0, 0.0), None, 0.0),
+            ("DEF_a2", (1.0, 0.0, 0.0), (1.0, 0.0, -1.0), None, 135.0),
+        ])
+        src.scale = (2.0, 0.5, 1.5)
+        src.rotation_euler = (0.3, 0.4, -0.5)
+        dst.scale = (25.0, 1.0, 1.0)
+        dst.rotation_euler = (0.2, -0.7, 0.1)
+        bpy.context.view_layer.update()
+        s = base_settings(src)
+        s.constraint_type = 'COPY_ROTATION'
+        s.compensate_rest_offset = True
+        activate(dst, pose=True)
+        res_7c3 = bpy.ops.actd.apply_transforms()
+        err_7c3_1 = errore_locale_gradi_7c(dst, "DEF_a1", 1)
+        err_7c3_2 = errore_locale_gradi_7c(dst, "DEF_a2", 1)
+        check("7c.3 CR antiparallelo 180 FINISHED", res_7c3 == {'FINISHED'}, res_7c3)
+        check("7c.3 CR antiparallelo a1 < 0.1 deg", err_7c3_1 < SOGLIA_REST, err_7c3_1)
+        check("7c.3 CR antiparallelo a2 < 0.1 deg", err_7c3_2 < SOGLIA_REST, err_7c3_2)
+
+        # 7c.4 - COPY_ROTATION con scala negativa/riflessa su sorgente o destinazione
+        for tag, ss, ds in (
+            ("src(-2,0.5,1.5)", (-2.0, 0.5, 1.5), (1.0, 1.0, 1.0)),
+            ("dst(-2,1,1)", (1.0, 1.0, 1.0), (-2.0, 1.0, 1.0)),
+        ):
+            reset_scene()
+            src = make_armature("Src", [("MCH_diag", (0.0, 0.0, 0.0), (0.5, 0.7, 0.5), None, 90.0)])
+            dst = make_armature("Dst", [("DEF_diag", (0.0, 0.0, 0.0), (0.5, 0.7, 0.5), None, 0.0)])
+            src.scale = ss
+            src.rotation_euler = (0.2, -0.3, 0.6)
+            dst.scale = ds
+            dst.rotation_euler = (-0.1, 0.25, -0.4)
+            bpy.context.view_layer.update()
+            s = base_settings(src)
+            s.constraint_type = 'COPY_ROTATION'
+            s.compensate_rest_offset = True
+            activate(dst, pose=True)
+            res_n = bpy.ops.actd.apply_transforms()
+            err_n = errore_locale_gradi_7c(dst, "DEF_diag", 1)
+            check("7c.4 CR riflessa %s FINISHED" % tag, res_n == {'FINISHED'}, res_n)
+            check("7c.4 CR riflessa %s < 0.1 deg" % tag, err_n < SOGLIA_REST, err_n)
+
+        # 7c.5 - COPY_TRANSFORMS con scale estreme (50x) e riflessa
+        for tag, ss, ds in (
+            ("dst50x", (2.0, 0.5, 1.5), (50.0, 1.0, 1.0)),
+            ("src50x", (50.0, 1.0, 1.0), (1.0, 1.0, 1.0)),
+            ("src_ref", (-2.0, 0.5, 1.5), (1.0, 1.0, 1.0)),
+        ):
+            reset_scene()
+            src = make_armature("Src", [("MCH_diag", (0.0, 0.0, 0.0), (0.5, 0.7, 0.5), None, 90.0)])
+            dst = make_armature("Dst", [("DEF_diag", (0.0, 0.0, 0.0), (0.5, 0.7, 0.5), None, 0.0)])
+            src.scale = ss
+            src.rotation_euler = (0.2, -0.3, 0.6)
+            dst.scale = ds
+            dst.rotation_euler = (-0.1, 0.25, -0.4)
+            bpy.context.view_layer.update()
+            s = base_settings(src)
+            s.constraint_type = 'COPY_TRANSFORMS'
+            s.compensate_rest_offset = True
+            activate(dst, pose=True)
+            res_ct = bpy.ops.actd.apply_transforms()
+            err_ct = errore_locale_gradi_7c(dst, "DEF_diag", 1)
+            check("7c.5 CT %s FINISHED" % tag, res_ct == {'FINISHED'}, res_ct)
+            check("7c.5 CT %s < 0.1 deg" % tag, err_ct < SOGLIA_REST, err_ct)
+
+        # 7c.6 - KEEP + UPDATE cambio source_object non ruba l'helper di un'altra armatura
+        reset_scene()
+        src1 = make_armature("Src1", [("MCH_a", (0.0, 0.0, 0.0), (0.0, 1.0, 0.0), None, 90.0)])
+        src2 = make_armature("Src2", [("MCH_a", (0.0, 0.0, 0.0), (0.0, 1.0, 0.0), None, 90.0)])
+        dst1 = make_armature("Dst1", [("DEF_a", (0.0, 0.0, 0.0), (0.0, 1.0, 0.0), None, 0.0)])
+        dst2 = make_armature("Dst2", [("DEF_a", (0.0, 0.0, 0.0), (0.0, 1.0, 0.0), None, 45.0)])
+        s = base_settings(src1)
+        s.constraint_type = 'COPY_TRANSFORMS'
+        s.compensate_rest_offset = True
+        activate(dst1, pose=True)
+        bpy.ops.actd.apply_transforms()
+        s.source_object = src2
+        activate(dst2, pose=True)
+        bpy.ops.actd.apply_transforms()
+        dst2_helper = dst2.pose.bones["DEF_a"].constraints[0].subtarget
+        s.update_mode = 'UPDATE'
+        activate(dst1, pose=True)
+        res_upd = bpy.ops.actd.apply_transforms()
+        dst1_helper = dst1.pose.bones["DEF_a"].constraints[0].subtarget
+        err_dst2 = errore_locale_gradi_7c(dst2, "DEF_a", 1)
+        check("7c.6 UPDATE cambio source_object FINISHED", res_upd == {'FINISHED'}, res_upd)
+        check("7c.6 Dst1 crea nuovo helper _01 invece di rubare quello di Dst2",
+              dst1_helper != dst2_helper and dst1_helper.endswith("_01"),
+              (dst1_helper, dst2_helper))
+        check("7c.6 posa di rest di Dst2 preservata (< 0.1 deg)",
+              err_dst2 < SOGLIA_REST, err_dst2)
+
+        # 7c.7 - learn_pattern su constraint agganciato ad helper ACTD_REST_*
+        s.source_token = "WRONG_"
+        s.dest_token = "WRONG_"
+        for pb in dst1.pose.bones:
+            pb.select = True
+        dst1.data.bones.active = dst1.data.bones["DEF_a"]
+        res_learn = bpy.ops.actd.learn_pattern()
+        check("7c.7 learn_pattern su helper FINISHED", res_learn == {'FINISHED'}, res_learn)
+        check("7c.7 learn_pattern risolve token logici MCH_/DEF_",
+              s.source_token == "MCH_" and s.dest_token == "DEF_",
+              (s.source_token, s.dest_token))
+
+        # 7c.8 - Avviso se compensate_rest_offset=True con target_space='LOCAL'
+        reset_scene()
+        src, dst = crea_rig()
+        s = settings()
+        s.constraint_type = 'COPY_TRANSFORMS'
+        s.compensate_rest_offset = True
+        s.target_space = 'LOCAL'
+        activate(dst, pose=True)
+        bpy.ops.actd.apply_transforms()
+        check("7c.8 avviso spazio target LOCAL con compensazione",
+              "non trasmette l'animazione" in s.preview_report,
+              s.preview_report)
+        s.target_space = 'WORLD'
+
+        # 7c.9 - KEEP + avoid_duplicates + helper manuale gia' agganciato all'helper
+        reset_scene()
+        src, dst = crea_rig()
+        s = settings()
+        s.constraint_type = 'COPY_TRANSFORMS'
+        s.compensate_rest_offset = True
+        activate(dst, pose=True)
+        bpy.ops.actd.apply_transforms()
+        bpy.ops.actd.convert_to_manual()
+        # Con manuale che punta gia' all'helper, un ri-apply con avoid_duplicates non deve
+        # lasciare helper orfani se salta la creazione.
+        helpers_before = nomi_helper(src)
+        s.existing_mode = 'KEEP'
+        s.avoid_duplicates = True
+        res_dup = bpy.ops.actd.apply_transforms()
+        check("7c.9 apply con manuale esistente FINISHED", res_dup == {'FINISHED'}, res_dup)
+        # Se ha creato nuovi constraint li ha marcati, nessun helper orfano non referenziato
+        orphans = [
+            h for h in nomi_helper(src)
+            if not addon._is_rest_helper_referenced(src, h)
+        ]
+        check("7c.9 nessun helper orfano non referenziato dopo apply",
+              orphans == [], (orphans, helpers_before, nomi_helper(src)))
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        FAIL.append("[7c] eccezione")
+
+    # -----------------------------------------------------------------------
+    print("\n[7d] Caso reale: Mixamo -> Rigify multi-catena + mesh skinnata + glTF", flush=True)
+    try:
+        disponibile, _abilitato = abilita_gltf()
+        reset_scene()
+        bpy.context.scene.frame_start = 1
+        bpy.context.scene.frame_end = 10
+        mix_defs = [
+            ("mixamorig:Hips", (0.0, 0.0, 1.0), (0.0, 0.0, 1.2), None, 0.0),
+            ("mixamorig:Spine", (0.0, 0.0, 1.2), (0.0, 0.0, 1.5), "mixamorig:Hips", 90.0),
+            ("mixamorig:Neck", (0.0, 0.0, 1.5), (0.0, 0.0, 1.65), "mixamorig:Spine", 45.0),
+            ("mixamorig:Head", (0.0, 0.0, 1.65), (0.0, 0.0, 1.85), "mixamorig:Neck", 0.0),
+            ("mixamorig:LeftShoulder", (0.05, 0.0, 1.5), (0.2, 0.0, 1.5), "mixamorig:Spine", 180.0),
+            ("mixamorig:LeftArm", (0.2, 0.0, 1.5), (0.5, 0.0, 1.5), "mixamorig:LeftShoulder", 90.0),
+            ("mixamorig:LeftForeArm", (0.5, 0.0, 1.5), (0.8, 0.0, 1.5), "mixamorig:LeftArm", 90.0),
+            ("mixamorig:LeftHand", (0.8, 0.0, 1.5), (0.95, 0.0, 1.5), "mixamorig:LeftForeArm", 180.0),
+            ("mixamorig:LeftUpLeg", (0.1, 0.0, 1.0), (0.1, 0.0, 0.55), "mixamorig:Hips", 90.0),
+            ("mixamorig:LeftLeg", (0.1, 0.0, 0.55), (0.1, 0.0, 0.1), "mixamorig:LeftUpLeg", 90.0),
+            ("mixamorig:LeftFoot", (0.1, 0.0, 0.1), (0.1, -0.15, 0.0), "mixamorig:LeftLeg", 0.0),
+            ("mixamorig:RightArm", (-0.2, 0.0, 1.5), (-0.5, 0.0, 1.5), "mixamorig:Spine", -90.0),
+        ]
+        rig_defs = [
+            ("DEF-spine", (0.0, 0.0, 1.0), (0.0, 0.0, 1.2), None, 0.0),
+            ("DEF-spine.001", (0.0, 0.0, 1.2), (0.0, 0.0, 1.5), "DEF-spine", 0.0),
+            ("DEF-neck", (0.0, 0.0, 1.5), (0.0, 0.0, 1.65), "DEF-spine.001", 0.0),
+            ("DEF-head", (0.0, 0.0, 1.65), (0.0, 0.0, 1.85), "DEF-neck", 0.0),
+            ("DEF-shoulder.L", (0.05, 0.0, 1.5), (0.2, 0.0, 1.5), "DEF-spine.001", 0.0),
+            ("DEF-upper_arm.L", (0.2, 0.0, 1.5), (0.5, 0.0, 1.5), "DEF-shoulder.L", 0.0),
+            ("DEF-forearm.L", (0.5, 0.0, 1.5), (0.8, 0.0, 1.5), "DEF-upper_arm.L", 0.0),
+            ("DEF-hand.L", (0.8, 0.0, 1.5), (0.95, 0.0, 1.5), "DEF-forearm.L", 0.0),
+            ("DEF-thigh.L", (0.1, 0.0, 1.0), (0.1, 0.0, 0.55), "DEF-spine", 0.0),
+            ("DEF-shin.L", (0.1, 0.0, 0.55), (0.1, 0.0, 0.1), "DEF-thigh.L", 0.0),
+            ("DEF-foot.L", (0.1, 0.0, 0.1), (0.1, -0.15, 0.0), "DEF-shin.L", 0.0),
+            ("DEF-upper_arm.R", (-0.2, 0.0, 1.5), (-0.5, 0.0, 1.5), "DEF-spine.001", 0.0),
+        ]
+        src_m = make_armature("MixamoSrc", mix_defs)
+        dst_r = make_armature("RigifyDst", rig_defs)
+        src_m.scale = (1.5, 1.5, 1.5)
+        bpy.context.view_layer.update()
+
+        # Modi di rotazione misti su destinazione
+        dst_r.pose.bones["DEF-spine.001"].rotation_mode = 'XYZ'
+        dst_r.pose.bones["DEF-upper_arm.L"].rotation_mode = 'AXIS_ANGLE'
+
+        # Mesh skinnata su RigifyDst (tutti i vertici appartengono a facce reali)
+        mesh_data = bpy.data.meshes.new("HumanMesh")
+        mesh_data.from_pydata(
+            [(0.0, 0.0, 1.0), (0.2, 0.0, 1.0), (0.2, 0.0, 1.5), (0.0, 0.0, 1.5),
+             (0.5, 0.0, 1.5), (0.8, 0.0, 1.4), (0.1, 0.0, 0.55), (-0.5, 0.0, 1.5)],
+            [],
+            [(0, 1, 2, 3), (2, 4, 5, 3), (0, 1, 6, 3), (3, 2, 7, 0)],
+        )
+        mesh_obj = bpy.data.objects.new("HumanMesh", mesh_data)
+        bpy.context.scene.collection.objects.link(mesh_obj)
+        for bn, vids in (
+            ("DEF-spine", [0, 1]), ("DEF-spine.001", [2, 3]),
+            ("DEF-upper_arm.L", [4]), ("DEF-forearm.L", [5]),
+            ("DEF-thigh.L", [6]), ("DEF-upper_arm.R", [7]),
+        ):
+            vg = mesh_obj.vertex_groups.new(name=bn)
+            vg.add(vids, 1.0, 'REPLACE')
+        mod = mesh_obj.modifiers.new("Armature", 'ARMATURE')
+        mod.object = dst_r
+        mesh_obj.parent = dst_r
+
+        # Animazione su MixamoSrc
+        anima_ossa(src_m, ["mixamorig:Spine", "mixamorig:LeftArm", "mixamorig:LeftUpLeg"], FRAMES)
+
+        def eval_verts_world(mobj, frame):
+            bpy.context.scene.frame_set(frame)
+            bpy.context.view_layer.update()
+            deps = bpy.context.evaluated_depsgraph_get()
+            ev_m = mobj.evaluated_get(deps)
+            me = ev_m.to_mesh()
+            pts = sorted(
+                ((ev_m.matrix_world @ v.co).x, (ev_m.matrix_world @ v.co).y,
+                 (ev_m.matrix_world @ v.co).z)
+                for v in me.vertices
+            )
+            ev_m.to_mesh_clear()
+            return pts
+
+        def eval_heads_world(arm, frame):
+            ev = oggetto_eval(arm, frame)
+            return {
+                d[0]: (ev.matrix_world @ ev.pose.bones[d[0]].matrix).translation.copy()
+                for d in rig_defs
+            }
+
+        s = settings()
+        s.source_object = src_m
+        s.mapping_profile = 'MIXAMO'
+        s.mapping_profile_json = ""
+        s.source_token = "MCH_"
+        s.dest_token = "DEF_"
+        s.constraint_type = 'COPY_ROTATION'
+        s.compensate_rest_offset = True
+        s.existing_mode = 'REPLACE'
+        activate(dst_r, pose=True)
+        res_m_app = bpy.ops.actd.apply_transforms()
+        check("7d Mixamo->Rigify apply FINISHED", res_m_app == {'FINISHED'}, res_m_app)
+        check("7d tutte le 12 ossa Rigify ricevono constraint",
+              somma_constraint(dst_r) == 12, somma_constraint(dst_r))
+        check("7d 12 ossa helper create su MixamoSrc",
+              len(nomi_helper(src_m)) == 12, len(nomi_helper(src_m)))
+        rest_err_12 = max(delta_rest_gradi(dst_r, d[0], 1) for d in rig_defs)
+        check("7d posa di rest Mixamo->Rigify compensata (< 0.1 deg)",
+              rest_err_12 < SOGLIA_REST, rest_err_12)
+
+        dst_names_12 = [d[0] for d in rig_defs]
+        ref_12 = riferimento(dst_r, dst_names_12, FRAMES)
+        ref_verts = {f: eval_verts_world(mesh_obj, f) for f in FRAMES}
+        ref_heads = {f: eval_heads_world(dst_r, f) for f in FRAMES}
+        res_prep_12 = bpy.ops.actd.export_prep()
+        check("7d export_prep FINISHED", res_prep_12 == {'FINISHED'}, res_prep_12)
+        dmax_prep = max_delta_roundtrip(dst_r, ref_12)
+        check("7d tutti i 12 constraint mutati e posa post-bake intatta (<1e-4)",
+              all(pb.constraints[0].mute for pb in dst_r.pose.bones)
+              and dmax_prep < SOGLIA_GLTF, dmax_prep)
+
+        glb_real = os.path.join(tmpdir, "humanoid_real.glb")
+        activate(dst_r)
+        mesh_obj.select_set(True)
+        res_gexp = bpy.ops.export_scene.gltf(
+            filepath=glb_real, export_format='GLB', use_selection=True,
+            export_animations=True, export_animation_mode='ACTIVE_ACTIONS',
+        )
+        check("7d export GLB con mesh skinnata FINISHED", res_gexp == {'FINISHED'}, res_gexp)
+        reset_scene()
+        res_gimp = bpy.ops.import_scene.gltf(filepath=glb_real)
+        check("7d reimport GLB FINISHED", res_gimp == {'FINISHED'}, res_gimp)
+        reimp_arms = armature_in_scena()
+        reimp_mesh = bpy.data.objects.get("HumanMesh")
+        check("7d armatura e mesh skinnata presenti dopo reimport",
+              len(reimp_arms) == 1 and reimp_mesh is not None and reimp_mesh.type == 'MESH',
+              (len(reimp_arms), [o.name for o in bpy.context.scene.objects]))
+        dmax_heads = max(
+            (eval_heads_world(reimp_arms[0], f)[b] - ref_heads[f][b]).length
+            for f in FRAMES for b in dst_names_12
+        ) if reimp_arms else 999.0
+        def max_vert_hausdorff(pts_a, pts_b):
+            return max(
+                max(min(math.sqrt(sum((a[k] - b[k]) ** 2 for k in range(3))) for b in pts_b) for a in pts_a),
+                max(min(math.sqrt(sum((a[k] - b[k]) ** 2 for k in range(3))) for a in pts_a) for b in pts_b),
+            )
+
+        dmax_verts = max(
+            max_vert_hausdorff(eval_verts_world(reimp_mesh, f), ref_verts[f])
+            for f in FRAMES
+        ) if reimp_mesh is not None else 999.0
+        check("7d round-trip GLB posizioni ossa e vertici skinnati < 1e-4",
+              dmax_heads < SOGLIA_GLTF and dmax_verts < SOGLIA_GLTF,
+              (dmax_heads, dmax_verts))
+        s.mapping_profile = 'NONE'
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        FAIL.append("[7d] eccezione")
+
 # -----------------------------------------------------------------------
 print("\n[8] Pulizia file temporanei", flush=True)
 check("directory temporanea rimossa dal context manager",
