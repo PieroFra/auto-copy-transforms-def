@@ -286,6 +286,10 @@ build step assembles the installable package. The full development
 architecture (modified files, generated files, rebuild, tests, versioning)
 is documented in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
+### Branching
+
+Development happens on `dev`; `main` only receives tested, release-ready changes via fast-forward or pull request.
+
 Regression suites live in `actd_build/`:
 
 ```text
