@@ -121,6 +121,19 @@ def activate(obj, pose=False):
         bpy.ops.object.mode_set(mode='POSE')
 
 
+def set_osso_selezionato(pb, valore):
+    """Seleziona/deseleziona un PoseBone su qualsiasi versione di Blender.
+
+    Le due API sono mutualmente esclusive: in Blender 4.2 la selezione
+    vive su Bone (pb.bone.select) e PoseBone.select non esiste; in
+    Blender 5.x vale il contrario (pb.select esiste, Bone.select no).
+    """
+    if hasattr(pb, "select"):
+        pb.select = valore
+    else:
+        pb.bone.select = valore
+
+
 def base_settings(src_obj=None):
     s = settings()
     s.source_token = "MCH_"
@@ -1099,7 +1112,7 @@ with tempfile.TemporaryDirectory(prefix="actd_rest_") as tmpdir:
         s.source_token = "WRONG_"
         s.dest_token = "WRONG_"
         for pb in dst1.pose.bones:
-            pb.select = True
+            set_osso_selezionato(pb, True)
         dst1.data.bones.active = dst1.data.bones["DEF_a"]
         res_learn = bpy.ops.actd.learn_pattern()
         check("7c.7 learn_pattern su helper FINISHED", res_learn == {'FINISHED'}, res_learn)
@@ -1272,9 +1285,18 @@ with tempfile.TemporaryDirectory(prefix="actd_rest_") as tmpdir:
         glb_real = os.path.join(tmpdir, "humanoid_real.glb")
         activate(dst_r)
         mesh_obj.select_set(True)
+        # export_anim_single_armature=False: con il default True l'export
+        # glTF di Blender 4.2, esportando una sola armatura, raccoglie TUTTE
+        # le azioni armatura del file (anche quella della sorgente Mixamo,
+        # i cui canali non esistono nella destinazione): elaborando l'azione
+        # estranea per prima (ordine alfabetico) reimposta la posa prima del
+        # campionamento e il GLB risulta con animazione di rest. Con False
+        # si esporta solo l'azione attiva (il bake di export_prep), su ogni
+        # versione. Su 5.x il comportamento di default e' gia' corretto.
         res_gexp = bpy.ops.export_scene.gltf(
             filepath=glb_real, export_format='GLB', use_selection=True,
             export_animations=True, export_animation_mode='ACTIVE_ACTIONS',
+            export_anim_single_armature=False,
         )
         check("7d export GLB con mesh skinnata FINISHED", res_gexp == {'FINISHED'}, res_gexp)
         reset_scene()

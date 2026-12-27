@@ -66,6 +66,19 @@ def settings():
     return bpy.context.scene.actd_settings
 
 
+def set_osso_selezionato(pb, valore):
+    """Seleziona/deseleziona un PoseBone su qualsiasi versione di Blender.
+
+    Le due API sono mutualmente esclusive: in Blender 4.2 la selezione
+    vive su Bone (pb.bone.select) e PoseBone.select non esiste; in
+    Blender 5.x vale il contrario (pb.select esiste, Bone.select no).
+    """
+    if hasattr(pb, "select"):
+        pb.select = valore
+    else:
+        pb.bone.select = valore
+
+
 def base_settings():
     s = settings()
     s.source_object = None
@@ -586,8 +599,8 @@ try:
     con.target = arm
     con.subtarget = "DEF_Hand.L"
     for pose_bone in arm.pose.bones:
-        pose_bone.select = False
-    arm.pose.bones["MCH_Hand.L"].select = True
+        set_osso_selezionato(pose_bone, False)
+    set_osso_selezionato(arm.pose.bones["MCH_Hand.L"], True)
     bpy.context.view_layer.update()
     nota, icona = addon._learn_condition_note(bpy.context)
     check("Learn: nota di conferma quando il poll è vero",

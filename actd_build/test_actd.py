@@ -137,6 +137,20 @@ def clear_scene():
     print("--- clear_scene: fine ---", flush=True)
 
 
+def set_osso_selezionato(pb, valore):
+    """Seleziona/deseleziona un PoseBone su qualsiasi versione di Blender.
+
+    Le due API sono mutualmente esclusive: in Blender 4.2 la selezione
+    vive su Bone (pb.bone.select) e PoseBone.select non esiste; in
+    Blender 5.x vale il contrario (pb.select esiste, Bone.select no).
+    Stessa sonda hasattr di _is_pose_bone_selected nell'addon.
+    """
+    if hasattr(pb, "select"):
+        pb.select = valore
+    else:
+        pb.bone.select = valore
+
+
 def add_manual_ct(pose_bone, arm_obj, subtarget, target_space='WORLD',
                   owner_space='WORLD', influence=1.0):
     con = pose_bone.constraints.new('COPY_TRANSFORMS')
@@ -383,7 +397,7 @@ arm = make_armature("Arm8", ["DEF-Hand.L", "MCH-Hand.L"])
 reset_settings(S)
 bpy.ops.actd.apply_transforms()
 for pb in arm.pose.bones:
-    pb.select = False
+    set_osso_selezionato(pb, False)
 S.apply_mode = 'SELECTED'
 
 res = bpy.ops.actd.remove_generated()
@@ -396,7 +410,7 @@ check("T8 report di annullamento presente", "annullata" in S.last_report,
       S.last_report)
 
 # con selezione funziona
-arm.pose.bones["MCH-Hand.L"].select = True
+set_osso_selezionato(arm.pose.bones["MCH-Hand.L"], True)
 check("T8 _is_pose_bone_selected compatibile con questa versione",
       mod._is_pose_bone_selected(arm.pose.bones["MCH-Hand.L"]) is True)
 res = bpy.ops.actd.remove_generated()

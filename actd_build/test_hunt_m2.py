@@ -113,6 +113,33 @@ def tmp_json(name, payload):
     return path
 
 
+def fcurves_azione(azione):
+    """Fcurve di un'azione su qualsiasi versione di Blender.
+
+    In 4.2 le fcurve sono direttamente su action.fcurves; da 4.4 in poi
+    (azioni slotted) stanno nei channelbag dentro layers/strips e in 5.x
+    action.fcurves non esiste piu'. Stesso fallback di _fcurves_armatura
+    nell'addon (actd_operators.py).
+    """
+    fcurves = []
+    try:
+        for layer in azione.layers:
+            for strip in layer.strips:
+                bags = getattr(strip, "channelbags", None)
+                if bags is None:
+                    continue
+                for bag in bags:
+                    fcurves.extend(bag.fcurves)
+    except AttributeError:
+        fcurves = []
+    if not fcurves:
+        try:
+            fcurves.extend(azione.fcurves)
+        except AttributeError:
+            pass
+    return fcurves
+
+
 print("===== HUNT M2: restore + export_prep =====", flush=True)
 addon.register()
 bpy.context.scene.frame_start = 1
@@ -287,12 +314,9 @@ try:
     ad = dst.animation_data
     frames = set()
     if ad and ad.action:
-        for layer in ad.action.layers:
-            for strip in layer.strips:
-                for bag in strip.channelbags:
-                    for fc in bag.fcurves:
-                        if fc.data_path.endswith("rotation_quaternion"):
-                            frames |= {int(kp.co[0]) for kp in fc.keyframe_points}
+        for fc in fcurves_azione(ad.action):
+            if fc.data_path.endswith("rotation_quaternion"):
+                frames |= {int(kp.co[0]) for kp in fc.keyframe_points}
     check("M6 keyframe solo 2..6", frames == {2, 3, 4, 5, 6}, frames)
 except Exception:
     import traceback

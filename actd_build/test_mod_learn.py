@@ -81,11 +81,24 @@ def base_settings():
     return s
 
 
+def set_osso_selezionato(pb, valore):
+    """Seleziona/deseleziona un PoseBone su qualsiasi versione di Blender.
+
+    Le due API sono mutualmente esclusive: in Blender 4.2 la selezione
+    vive su Bone (pb.bone.select) e PoseBone.select non esiste; in
+    Blender 5.x vale il contrario (pb.select esiste, Bone.select no).
+    """
+    if hasattr(pb, "select"):
+        pb.select = valore
+    else:
+        pb.bone.select = valore
+
+
 def select_only(arm, names):
     for pb in arm.pose.bones:
-        pb.select = False
+        set_osso_selezionato(pb, False)
     for name in names:
-        arm.pose.bones[name].select = True
+        set_osso_selezionato(arm.pose.bones[name], True)
     bpy.context.view_layer.update()
 
 

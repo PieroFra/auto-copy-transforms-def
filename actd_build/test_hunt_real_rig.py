@@ -131,6 +131,19 @@ def delta_mat(a, b):
     return max(abs(a[i][j] - b[i][j]) for i in range(4) for j in range(4))
 
 
+def set_osso_selezionato(pb, valore):
+    """Seleziona/deseleziona un PoseBone su qualsiasi versione di Blender.
+
+    Le due API sono mutualmente esclusive: in Blender 4.2 la selezione
+    vive su Bone (pb.bone.select) e PoseBone.select non esiste; in
+    Blender 5.x vale il contrario (pb.select esiste, Bone.select no).
+    """
+    if hasattr(pb, "select"):
+        pb.select = valore
+    else:
+        pb.bone.select = valore
+
+
 print("===== TEST HUNT REAL RIG =====", flush=True)
 addon.register()
 
@@ -319,7 +332,7 @@ try:
     c2 = arm_l.pose.bones["Arm_MCH.L"].constraints.new('COPY_ROTATION')
     c2.target = arm_l; c2.subtarget = "Arm_DEF.L"; c2.influence = 0.85
     for pb in arm_l.pose.bones:
-        pb.select = pb.name in ("Hand_MCH.L", "Arm_MCH.L")
+        set_osso_selezionato(pb, pb.name in ("Hand_MCH.L", "Arm_MCH.L"))
     arm_l.data.bones.active = arm_l.data.bones["Arm_MCH.L"]
     bpy.context.view_layer.update()
     s = reset_settings()

@@ -123,13 +123,44 @@ def reference(arm_obj, bone_names, frames):
     }
 
 
+def set_osso_selezionato(pb, valore):
+    """Seleziona/deseleziona un PoseBone su qualsiasi versione di Blender.
+
+    Le due API sono mutualmente esclusive: in Blender 4.2 la selezione
+    vive su Bone (pb.bone.select) e PoseBone.select non esiste; in
+    Blender 5.x vale il contrario (pb.select esiste, Bone.select no).
+    """
+    if hasattr(pb, "select"):
+        pb.select = valore
+    else:
+        pb.bone.select = valore
+
+
 def _iter_fcurves(action):
-    """Fcurve dell'azione su Blender 5.x (layers/strips/channelbags)."""
-    for layer in action.layers:
-        for strip in layer.strips:
-            for bag in strip.channelbags:
-                for fc in bag.fcurves:
-                    yield fc
+    """Fcurve dell'azione su qualsiasi versione di Blender.
+
+    In 4.2 le fcurve sono direttamente su action.fcurves; da 4.4 in poi
+    (azioni slotted) stanno nei channelbag dentro layers/strips e in 5.x
+    action.fcurves non esiste piu'. Stesso fallback di _fcurves_armatura
+    nell'addon (actd_operators.py).
+    """
+    fcurves = []
+    try:
+        for layer in action.layers:
+            for strip in layer.strips:
+                bags = getattr(strip, "channelbags", None)
+                if bags is None:
+                    continue
+                for bag in bags:
+                    fcurves.extend(bag.fcurves)
+    except AttributeError:
+        fcurves = []
+    if not fcurves:
+        try:
+            fcurves.extend(action.fcurves)
+        except AttributeError:
+            pass
+    return fcurves
 
 
 def fcurve_frames(arm_obj, bone_name, data_path):
@@ -309,7 +340,7 @@ try:
     # PoseBone non sono confrontabili con 'is').
     pb_leg = dst.pose.bones["MCH-leg.L"]
     for pb in dst.pose.bones:
-        pb.select = (pb.name == "MCH-arm.L")
+        set_osso_selezionato(pb, pb.name == "MCH-arm.L")
     s = settings()
     s.bake_only_selected = True
     res = bpy.ops.actd.bake_generated()
@@ -584,7 +615,7 @@ try:
     activate(dst, pose=True)
     apply()
     for pb in dst.pose.bones:
-        pb.select = False
+        set_osso_selezionato(pb, False)
     s.bake_only_selected = True
     res = bpy.ops.actd.bake_generated()
     rep = bpy.context.scene.actd_settings.maintenance_report
