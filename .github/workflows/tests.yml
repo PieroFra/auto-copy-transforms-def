@@ -8,6 +8,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   # 1) Controllo di sintassi del pacchetto generato tramite py_compile.
   syntax-check:
@@ -100,3 +103,84 @@ jobs:
           python-version: '3.11'
       - name: Rileva path hardcoded
         run: python tools/scripts/hardcoded_paths.py --root .
+
+  # 7) Suite headless su Blender reale: matrice OS x versioni Blender.
+  #    Scarica le build ufficiali da download.blender.org (con cache) ed esegue
+  #    actd_build/run_all_tests.py, che lancia tutte le suite in parallelo
+  #    (fino a 8 istanze) e restituisce exit 1 in caso di divergenza dai
+  #    conteggi attesi (ALL_SUITES / EXPECTED_TOTAL_ALL nel runner).
+  blender-tests:
+    name: Blender ${{ matrix.blender }} | ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        blender: ["4.2.23", "5.2.3"]
+    steps:
+      - name: Checkout del repository
+        uses: actions/checkout@v4
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Librerie di runtime per Blender (solo Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libx11-6 libxi6 libxxf86vm1 libxfixes3 libxrender1 \
+            libxkbcommon0 libgl1 libsm6 libxrandr2 libegl1 libgomp1
+      - name: Ripristino cache archivio Blender
+        id: blender-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender/${{ matrix.blender }}
+          key: blender-${{ matrix.blender }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Download Blender ${{ matrix.blender }}
+        if: steps.blender-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $version = '${{ matrix.blender }}'
+          $series = (($version -split '\.')[0, 1] -join '.')
+          $platform = if ($IsWindows) { 'windows-x64' } else { 'linux-x64' }
+          $extension = if ($IsWindows) { 'zip' } else { 'tar.xz' }
+          $archive = "blender-$version-$platform.$extension"
+          $url = "https://download.blender.org/release/Blender$series/$archive"
+          $dest = Join-Path $env:RUNNER_TEMP "blender/$version"
+          $downloads = Join-Path $env:RUNNER_TEMP 'blender/_downloads'
+          New-Item -ItemType Directory -Force -Path $dest, $downloads | Out-Null
+          $file = Join-Path $downloads $archive
+          Invoke-WebRequest -Uri $url -OutFile $file
+          tar -xf $file -C $dest
+          if ($LASTEXITCODE -ne 0) { throw "Estrazione fallita: $archive" }
+          Remove-Item -LiteralPath $file -Force
+      - name: Individua Blender
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP "blender/${{ matrix.blender }}"
+          $exe = Get-ChildItem -LiteralPath $root -Recurse -File |
+            Where-Object { $_.Name -in @('blender.exe', 'blender') } |
+            Select-Object -First 1
+          if (-not $exe) { throw "Binario Blender non trovato sotto $root" }
+          & $exe.FullName --version 2>&1 | Select-Object -First 2 | ForEach-Object { Write-Host $_ }
+          "BLENDER_BIN=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Suite headless ACTD (run_all_tests.py)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python actd_build/run_all_tests.py -Blender $env:BLENDER_BIN
+          if ($LASTEXITCODE -ne 0) { throw "run_all_tests.py terminato con exit code $LASTEXITCODE" }
+      - name: Upload log delle suite
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: actd-test-log-blender-${{ matrix.blender }}-${{ runner.os }}
+          path: actd_build/test_out.txt
+          if-no-files-found: warn
+          retention-days: 14
