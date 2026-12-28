@@ -16,14 +16,14 @@ few clicks and save hours of repetitive rigging work.
 Map source bones (`MCH_`) to destination bones (`DEF_`, `ORG_`, ...) and build
 the constraint stack in a few clicks.
 
-[Download Latest Release (v1.7.0)](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.0) · [Issues](https://github.com/PieroFra/auto-copy-transforms-def/issues)
+[Download Latest Release (v1.7.1)](https://github.com/PieroFra/auto-copy-transforms-def/releases/tag/v1.7.1) · [Issues](https://github.com/PieroFra/auto-copy-transforms-def/issues)
 
 ## Quick Install
 
 - **Recommended Blender Version:** **Blender 5.2 LTS** (officially tested locally) · **Minimum:** **Blender 4.2 LTS** (`blender_manifest.toml`).
 
 1. **Blender Extensions (Recommended):** open **Edit > Preferences > Get Extensions**, search **"Auto Copy Transforms DEF"** ([extensions.blender.org/add-ons/auto-copy-transforms-def](https://extensions.blender.org/add-ons/auto-copy-transforms-def/)), and click **Install**.
-2. **GitHub Release ZIP (Alternative):** download the latest published ZIP (`auto_copy_transforms_def-1.7.0.zip` on [Releases](https://github.com/PieroFra/auto-copy-transforms-def/releases)) or build `auto_copy_transforms_def-1.7.1.zip` locally and install via **Edit > Preferences > Get Extensions > Install from Disk...**.
+2. **GitHub Release ZIP (Alternative):** download the latest published ZIP (`auto_copy_transforms_def-1.7.1.zip` on [Releases](https://github.com/PieroFra/auto-copy-transforms-def/releases)) or build `auto_copy_transforms_def-1.7.1.zip` locally and install via **Edit > Preferences > Get Extensions > Install from Disk...**.
 3. Open **3D View > Sidebar (`N`) > Auto Copy Transforms** in **Pose Mode**, set source/destination tokens (`MCH_` / `DEF_`), click **Preview**, then **Apply constraints**.
 
 ## Short Demo
